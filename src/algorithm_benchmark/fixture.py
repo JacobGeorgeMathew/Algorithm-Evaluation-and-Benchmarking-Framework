@@ -1,19 +1,16 @@
 """Small deterministic fixture and a separate canonical evaluator."""
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from math import isfinite
-from pathlib import Path
-from time import monotonic_ns
 from typing import Literal, Self
-from uuid import uuid4
 
 from pydantic import BaseModel, model_validator
 
+from collections.abc import Callable
+
 from .errors import BenchmarkError
-from .evaluation import audit_attempt
-from .models.common import ArtifactPayload, InlinePayload, Model, Ref, ResourcePrefix
-from .models.experiment import BudgetUsed, EnvironmentManifest, EvaluationProfile, ExecutionProfile, MetricProfile
+from .execution import local_ownership as fixture_ownership, run_local
+from .models.common import InlinePayload, Model, Ref, ResourcePrefix
+from .models.experiment import EnvironmentManifest, EvaluationProfile, ExecutionProfile, MetricProfile
 from .models.measurement import MetricDefinition
 from .models.method import AlgorithmCapabilities, AlgorithmDefinition, AlgorithmVersion
 from .models.problem import (
@@ -23,7 +20,7 @@ from .models.problem import (
 from .models.solution import (
     CandidateBatch, ConstraintResult, ObjectiveValue, Solution, SolutionSet, ValidationResult,
 )
-from .ports import RunContext
+from .ports import AdapterResult, ArtifactReader, RunContext
 from .registry import AdapterBinding, Catalog
 from .serialization import canonical_json, decode_model
 from .storage.artifacts import ArtifactStore
@@ -83,7 +80,7 @@ class FixtureAdapter:
         x = (0.0, 0.0) if prepared.outcome == "feasible" else (2.0, 0.0)
         return VectorDecision(x=x, unit="dimensionless")
 
-    def normalize(self, outcome: VectorDecision, cpm: CPM, context: RunContext) -> CandidateBatch:
+    def normalize(self, outcome: VectorDecision, cpm: CPM, context: RunContext) -> AdapterResult:
         checkpoint = ResourcePrefix(elapsed_ns=context.elapsed_ns(), objective_evaluations=0)
         solution = Solution(
             solution_id=f"{context.run_id}-solution", run_id=context.run_id,
@@ -96,14 +93,14 @@ class FixtureAdapter:
             set_id=f"{context.run_id}-final", run_id=context.run_id,
             role="final", solution_ids=(solution.solution_id,), checkpoint=checkpoint,
         )
-        return CandidateBatch(candidates=(solution,), sets=(group,))
+        return AdapterResult(termination_reason="completed", batch=CandidateBatch(candidates=(solution,), sets=(group,)))
 
 
 def _ref(id: str) -> Ref:
     return Ref(id=id, version="1")
 
 
-def fixture_catalog(artifacts: ArtifactStore | None = None) -> Catalog:
+def fixture_catalog(artifacts: ArtifactReader | None = None) -> Catalog:
     catalog = Catalog(artifacts=artifacts)
     problem_class = ProblemClass(
         id="bounded-real", version="1", name="Bounded continuous optimization", category="continuous",
@@ -171,22 +168,6 @@ def fixture_catalog(artifacts: ArtifactStore | None = None) -> Catalog:
     return catalog
 
 
-@contextmanager
-def fixture_ownership(database_path: Path) -> Iterator[None]:
-    """An OS-held lock proves a previous local fixture process has released ownership."""
-    try:
-        import fcntl
-    except ImportError as exc:
-        raise BenchmarkError("The local fixture runner currently requires POSIX file locking") from exc
-    lock_path = database_path.with_name(database_path.name + ".fixture.lock")
-    with lock_path.open("a+b") as lock_file:
-        try:
-            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise BenchmarkError("Another fixture process owns this database") from exc
-        yield
-
-
 def run_fixture(
     repository: Repository, catalog: Catalog, store: ArtifactStore, experiment_id: str, environment: EnvironmentManifest,
     *, after_checkpoint: Callable[[], None] | None = None,
@@ -194,47 +175,7 @@ def run_fixture(
     config = repository.load_config(experiment_id)
     if (config.method.kind, config.method.id, config.method.version) != ("algorithm", "fixture-candidate", "1"):
         raise BenchmarkError("fixture-run only executes the registered Phase 2 fixture")
-    owner = f"fixture-owner-{uuid4().hex}"
-    with fixture_ownership(repository.database.path):
-        for attempt in repository.list_attempts(experiment_id):
-            if attempt.execution_state != "terminal":
-                if not attempt.owner_id.startswith("fixture-owner-"):
-                    raise BenchmarkError("Active attempt is owned by a different runner")
-                repository.recover_interrupted(experiment_id, attempt.owner_id)
-        attempts = repository.list_attempts(experiment_id)
-        for attempt in attempts:
-            if attempt.audit_state != "complete":
-                audit_attempt(catalog, repository, store, attempt.run_id)
-        if attempts and attempts[-1].termination_reason == "completed":
-            return attempts[-1].run_id
-
-        cpm = catalog.resolve(config.instance_ref)
-        algorithm = catalog.algorithms.get(_ref("fixture-candidate"))
-        adapter = catalog.adapters.get(algorithm.adapter_ref).adapter
-        parameters = decode_model(FixtureParameters, canonical_json(config.parameters))
-        run = repository.create_attempt(experiment_id, owner, environment)
-        repository.start_attempt(run.run_id, owner)
-        start = monotonic_ns()
-        context = RunContext(run.run_id, config.budget, config.seed.named_streams["algorithm"], lambda: monotonic_ns() - start)
-        try:
-            outcome = adapter.execute(adapter.prepare(cpm, parameters, context), context)
-            batch = adapter.normalize(outcome, cpm, context)
-            candidate = batch.candidates[0]
-            reference = store.put_bytes(canonical_json(candidate.decisions.value), "application/json")
-            artifact_candidate = candidate.model_copy(update={"decisions": ArtifactPayload(artifact=reference)})
-            repository.record_checkpoint(
-                run.run_id, owner, CandidateBatch(candidates=(artifact_candidate,), sets=batch.sets),
-            )
-            if after_checkpoint is not None:
-                after_checkpoint()
-        except Exception as exc:
-            repository.finish_attempt(
-                run.run_id, owner, "error", BudgetUsed(wall_time_ns=context.elapsed_ns(), objective_evaluations=0),
-                details=str(exc) or type(exc).__name__,
-            )
-            raise
-        repository.finish_attempt(
-            run.run_id, owner, "completed", BudgetUsed(wall_time_ns=context.elapsed_ns(), objective_evaluations=0),
-        )
-        audit_attempt(catalog, repository, store, run.run_id)
-        return run.run_id
+    return run_local(
+        repository, catalog, store, experiment_id, environment,
+        after_checkpoint=after_checkpoint, propagate_errors=True,
+    )

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "id": "phase3-strip-demo",
+  "version": "1",
+  "suite_ref": {"id": "strip-fixtures", "version": "1"},
+  "track_ref": {"id": "strip-wall", "version": "1"},
+  "split": "test",
+  "instance_refs": [
+    {"id": "strip-fixture-a", "version": "1"},
+    {"id": "strip-shared-row", "version": "1"}
+  ],
+  "methods": [
+    {"method": {"kind": "algorithm", "id": "bottom-left", "version": "1"}, "parameters": {"order": "area_desc"}},
+    {"method": {"kind": "algorithm", "id": "cp-sat-strip", "version": "1"}, "parameters": {"workers": 1}}
+  ],
+  "budgets": [{"axis": "wall_time_ns", "limit": 3000000000}],
+  "root_seed": "214162",
+  "replicates": 1,
+  "execution_profile_ref": {"id": "local-sequential", "version": "1"}
+}

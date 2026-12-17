@@ -5,13 +5,15 @@ import os
 import platform
 import sqlite3
 import sys
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from alembic.util.exc import CommandError
 from sqlalchemy.exc import SQLAlchemyError
 
-from .fixture import fixture_catalog, run_fixture
+from .catalog import local_catalog
+from .execution import run_local
+from .fixture import run_fixture
 from .models.experiment import Campaign, EnvironmentManifest
 from .planning import Planner
 from .serialization import canonical_json, read_model, sha256_json
@@ -28,12 +30,18 @@ def _environment() -> EnvironmentManifest:
         path.relative_to(package).as_posix(): sha256(path.read_bytes()).hexdigest()
         for path in package.rglob("*.py")
     }
+    software = {
+        name: version(name) for name in ("algorithm-benchmarking", "alembic", "pydantic", "sqlalchemy")
+    }
+    for name in ("ioh", "numpy", "scipy", "ortools"):
+        try:
+            software[name] = version(name)
+        except PackageNotFoundError:
+            pass
     context = {
         "python": platform.python_version(), "sqlite": sqlite3.sqlite_version,
         "platform": platform.platform(), "machine": platform.machine() or "unknown", "cpu_count": os.cpu_count(),
-        "software": {
-            name: version(name) for name in ("algorithm-benchmarking", "alembic", "pydantic", "sqlalchemy")
-        },
+        "software": software,
         "implementation_sha256": sha256_json(implementation),
     }
     return EnvironmentManifest(id=f"env-{sha256_json(context)}", version="1", **context)
@@ -46,6 +54,7 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("validate", help="Validate a versioned campaign and check compatibility").add_argument("campaign", type=Path)
     for name, help_text in (
         ("plan", "Freeze and persist the experiment plan"),
+        ("run", "Invoke registered stand-alone adapters and export independently audited results"),
         ("fixture-run", "Run or recover the Phase 2 fixture and export audited results"),
         ("export", "Read a persisted experiment snapshot as canonical JSON"),
     ):
@@ -62,11 +71,11 @@ def _parser() -> argparse.ArgumentParser:
 def _execute(args: argparse.Namespace) -> dict[str, object]:
     if args.command == "validate":
         campaign = read_model(Campaign, args.campaign)
-        plan = Planner(fixture_catalog()).compile(campaign)
+        plan = Planner(local_catalog()).compile(campaign)
         return {"valid": True, "campaign": plan.campaign.ref.model_dump(mode="json"), "experiments": len(plan.experiments)}
 
     store = ArtifactStore(args.artifacts or args.database.with_name(args.database.name + ".artifacts"))
-    catalog = fixture_catalog(store)
+    catalog = local_catalog(store)
     planner = Planner(catalog)
     plan = None
     if args.command != "export":
@@ -88,9 +97,10 @@ def _execute(args: argparse.Namespace) -> dict[str, object]:
 
         snapshots = []
         environment = _environment()
+        runner = run_fixture if args.command == "fixture-run" else run_local
         for item in plan.experiments:
-            run_id = run_fixture(repository, catalog, store, item.experiment_id, environment)
-            LOGGER.info("Audited fixture attempt %s", run_id)
+            run_id = runner(repository, catalog, store, item.experiment_id, environment)
+            LOGGER.info("Audited %sattempt %s", "fixture " if args.command == "fixture-run" else "", run_id)
             snapshots.append(repository.snapshot(item.experiment_id))
         database.check_integrity()
         return {"schema_version": "1.0", "snapshots": snapshots}
@@ -104,6 +114,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = _execute(args)
         sys.stdout.buffer.write(canonical_json(result) + b"\n")
+        if args.command == "run" and any(
+            snapshot["attempts"][-1]["attempt"]["termination_reason"] == "error"
+            for snapshot in result["snapshots"]
+        ):
+            return 1
         return 0
     except (ValueError, OSError, SQLAlchemyError, CommandError) as exc:
         LOGGER.error("%s", exc)

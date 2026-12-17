@@ -10,7 +10,7 @@ from .models.experiment import EvaluationProfile, ExecutionProfile, MethodSelect
 from .models.measurement import MetricDefinition
 from .models.method import AlgorithmDefinition, AlgorithmVersion, CompatibilityReport, PipelineVersion
 from .models.problem import BenchmarkSuite, BenchmarkTrack, CPM, ProblemClass, ProblemDefinition, ProblemInstance
-from .ports import AlgorithmAdapter, ArtifactReader, Evaluator
+from .ports import AlgorithmAdapter, ArtifactReader, Evaluator, ObjectiveOracle
 from .serialization import canonical_json, decode_model, load_json
 
 
@@ -53,6 +53,9 @@ class _CodeRegistry[BindingT]:
             raise BenchmarkError(f"Duplicate {self.kind}: {ref.id}@{ref.version}")
         self._bindings[ref] = binding
 
+    def __contains__(self, ref: Ref) -> bool:
+        return ref in self._bindings
+
     def get(self, ref: Ref) -> BindingT:
         try:
             return self._bindings[ref]
@@ -78,6 +81,7 @@ class Catalog:
         self.decision_schemas = _CodeRegistry[type[BaseModel]]("decision schema")
         self.parameter_schemas = _CodeRegistry[type[BaseModel]]("parameter schema")
         self.evaluators = _CodeRegistry[Evaluator]("evaluator")
+        self.oracles = _CodeRegistry[Callable[[CPM], ObjectiveOracle]]("objective oracle")
         self.adapters = _CodeRegistry[AdapterBinding]("adapter")
         self.artifacts = artifacts
 

@@ -23,6 +23,13 @@ An external benchmark instance records provider, distribution version, suite, fu
 
 For the first strip track, publish a common upper bound on height as part of the instance. With fixed orientation, positive integer sides, no obstacles and items fitting the width, stacking items gives a feasible construction at the sum of heights. The shared bound provides finite variable domains for CP-SAT and a valid finite container for MaxRects. Charge all outer height trials to the MaxRects method and use the observed layout height as the objective. A failed placement at a trial height is a method outcome with proof status unknown.
 
+### Implemented Phase 3 subsets
+
+- `bbob-phase3@1` uses IOH BBOB Sphere (f1), separable Rastrigin (f3) and original Rosenbrock (f8), each at dimensions 2 and 5 on instance 1. The `bbob-counted-box@1` track applies a hard coordinate box of −5 to 5 and counts submitted objective queries. [Official BBOB function definitions](https://coco-platform.org/testsuites/bbob/overview.html)
+- `strip-fixtures@1` provides two small shared exact anchors and a known infeasible packing control. All cases use fixed orientations, a common integer coordinate frame and an explicit height cap, with edge contact permitted. Use `strip-wall@1` for both methods. [Phase 3 adapter contracts](PHASE_3_ADAPTERS.md#track-b-integer-grid-strip-packing)
+
+These suites are demonstration subsets. The example campaigns use declared defaults and a single replicate per cell.
+
 ## Complexity vector
 
 | Dimension | Canonical descriptor |

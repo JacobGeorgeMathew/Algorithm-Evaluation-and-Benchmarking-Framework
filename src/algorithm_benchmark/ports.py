@@ -1,11 +1,13 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .models.common import ArtifactRef, Budget, Definition, Ref
-from .models.experiment import EvaluationProfile, ExperimentConfig, Plan, RunEvent
+from .models.common import ArtifactRef, Budget, Count, Definition, Json, Model, Ref, Text
+from .models.experiment import EvaluationProfile, ExperimentConfig, Plan, RunEvent, TerminationReason
 from .models.problem import CPM
 from .models.solution import CandidateBatch, ValidationResult
 
@@ -16,12 +18,28 @@ class RunContext:
     budget: Budget
     seed_decimal: str
     elapsed_ns: Callable[[], int]
+    oracle: ObjectiveOracle | None = None
+
+    def remaining_wall_ns(self) -> int:
+        if self.budget.axis != "wall_time_ns":
+            raise ValueError("A wall-clock budget is required")
+        return max(0, self.budget.limit - self.elapsed_ns())
+
+
+class AdapterResult(Model):
+    """Canonical method outcome, including native diagnostics without a candidate."""
+
+    termination_reason: TerminationReason
+    batch: CandidateBatch | None = None
+    iterations: Count | None = None
+    diagnostics: dict[str, Json] = Field(default_factory=dict)
+    details: Text | None = None
 
 
 class AlgorithmAdapter[PreparedT, OutcomeT](Protocol):
     def prepare(self, cpm: CPM, parameters: BaseModel, context: RunContext) -> PreparedT: ...
     def execute(self, prepared: PreparedT, context: RunContext) -> OutcomeT: ...
-    def normalize(self, outcome: OutcomeT, cpm: CPM, context: RunContext) -> CandidateBatch: ...
+    def normalize(self, outcome: OutcomeT, cpm: CPM, context: RunContext) -> AdapterResult: ...
 
 
 class Evaluator(Protocol):

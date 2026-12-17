@@ -5,7 +5,7 @@ from uuid import uuid4
 from sqlalchemy import Connection, select
 
 from ..errors import BenchmarkError
-from ..models.common import ArtifactRef, Definition, Ref
+from ..models.common import ArtifactRef, Definition, Json, Ref
 from ..models.experiment import Attempt, BudgetUsed, EnvironmentManifest, ExperimentConfig, MetricProfile, Plan, RunEvent, TerminationReason
 from ..models.method import AlgorithmVersion
 from ..models.problem import ProblemDefinition, ProblemInstance
@@ -278,7 +278,7 @@ class Repository:
 
     def _finish(
         self, connection: Connection, run: Attempt, reason: TerminationReason,
-        budget: BudgetUsed, details: str | None,
+        budget: BudgetUsed, details: str | None, diagnostics: dict[str, Json] | None = None,
     ) -> Attempt:
         last = self._last_event(connection, run.run_id)
         last_elapsed = 0 if last is None else last.elapsed_ns
@@ -287,27 +287,31 @@ class Repository:
         has_candidates = connection.execute(select(table.c.solution_id).filter_by(run_id=run.run_id).limit(1)).first() is not None
         availability = "none"
         if has_candidates:
-            availability = "present" if reason == "completed" else "partial"
+            final_set = self.tables["solution_set"]
+            delivered = connection.execute(select(final_set.c.set_id).filter_by(
+                run_id=run.run_id, role="final",
+            ).limit(1)).first() is not None
+            availability = "present" if delivered and reason in ("completed", "budget_exhausted") else "partial"
         self._event(
             connection, run.run_id, "finished", elapsed,
             severity="INFO" if reason == "completed" else "WARNING", payload={"reason": reason},
         )
         return self._update_attempt(
             connection, run, execution_state="terminal", termination_reason=reason, finished_at=_now(),
-            budget_used=budget, details=details,
+            budget_used=budget, details=details, diagnostics=diagnostics or {},
             candidate_availability=availability,
         )
 
     def finish_attempt(
         self, run_id: str, owner_id: str, reason: TerminationReason, budget: BudgetUsed,
-        *, batch: CandidateBatch | None = None, details: str | None = None,
+        *, batch: CandidateBatch | None = None, details: str | None = None, diagnostics: dict[str, Json] | None = None,
     ) -> Attempt:
         with self.database.transaction(write=True) as connection:
             run = self._attempt(connection, run_id)
             self._check_owner(run, owner_id, "running")
             if batch is not None:
                 self._record_batch(connection, run, batch)
-            return self._finish(connection, run, reason, budget, details)
+            return self._finish(connection, run, reason, budget, details, diagnostics)
 
     def recover_interrupted(self, experiment_id: str, stale_owner_id: str) -> tuple[Attempt, ...]:
         """Close attempts for an owner the caller has proved cannot still be running."""
@@ -316,7 +320,7 @@ class Repository:
             for run in self._attempts(connection, experiment_id):
                 if run.execution_state != "terminal" and run.owner_id == stale_owner_id:
                     recovery.append(self._finish(
-                        connection, run, "worker_lost", BudgetUsed(), "Previous fixture owner exited",
+                        connection, run, "worker_lost", BudgetUsed(), "Previous local owner exited",
                     ))
             return tuple(recovery)
 

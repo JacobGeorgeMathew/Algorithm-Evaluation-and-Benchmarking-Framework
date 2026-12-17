@@ -133,6 +133,7 @@ class Attempt(VersionedRecord):
     finished_at: UtcTimestamp | None = None
     budget_used: BudgetUsed = Field(default_factory=BudgetUsed)
     details: Text | None = None
+    diagnostics: dict[str, Json] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_lifecycle(self) -> Self:

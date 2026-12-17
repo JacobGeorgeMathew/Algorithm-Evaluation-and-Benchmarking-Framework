@@ -2,6 +2,8 @@
 
 Phase 2 delivers a local Python package and one deterministic fixture. The fixture exercises the framework's contracts, persistence and independent audit with a two-dimensional bounded sphere. Its outcomes are correctness checks.
 
+The Phase 3 local runner now also invokes registered benchmark adapters through the same planning, storage and audit interfaces. [Phase 3 adapters](PHASE_3_ADAPTERS.md)
+
 ## Install and run
 
 The package requires Python 3.12 or later. The commands below use the committed `uv.lock` on Python 3.12. Runtime dependencies are Pydantic, SQLAlchemy and Alembic. pytest is in the development group. [uv lock and sync documentation](https://docs.astral.sh/uv/concepts/projects/sync/)
