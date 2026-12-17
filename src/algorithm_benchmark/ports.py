@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from .models.common import ArtifactRef, Budget, Count, Definition, Json, Model, Ref, Text
 from .models.experiment import EvaluationProfile, ExperimentConfig, Plan, RunEvent, TerminationReason
 from .models.problem import CPM
+from .models.pipeline import StageExchange, StageExecution
 from .models.solution import CandidateBatch, ValidationResult
 
 
@@ -19,11 +20,24 @@ class RunContext:
     seed_decimal: str
     elapsed_ns: Callable[[], int]
     oracle: ObjectiveOracle | None = None
+    wall_limit_ns: int | None = None
+    publish: Callable[[CandidateBatch], None] | None = None
+    inputs: dict[str, BaseModel] | None = None
+    stage_event: Callable[[StageExecution | StageExchange], None] | None = None
+    refine: Callable[[Json, CandidateBatch], Json | None] | None = None
+    refine_every: int = 1
 
     def remaining_wall_ns(self) -> int:
         if self.budget.axis != "wall_time_ns":
             raise ValueError("A wall-clock budget is required")
-        return max(0, self.budget.limit - self.elapsed_ns())
+        limit = self.budget.limit if self.wall_limit_ns is None else self.wall_limit_ns
+        return max(0, limit - self.elapsed_ns())
+
+    def timely(self, elapsed_ns: int) -> bool:
+        limit = self.wall_limit_ns
+        if limit is None and self.budget.axis == "wall_time_ns":
+            limit = self.budget.limit
+        return limit is None or elapsed_ns <= limit
 
 
 class AdapterResult(Model):
@@ -34,6 +48,7 @@ class AdapterResult(Model):
     iterations: Count | None = None
     diagnostics: dict[str, Json] = Field(default_factory=dict)
     details: Text | None = None
+    handoffs: dict[str, Json] = Field(default_factory=dict)
 
 
 class AlgorithmAdapter[PreparedT, OutcomeT](Protocol):

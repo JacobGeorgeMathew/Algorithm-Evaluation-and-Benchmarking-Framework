@@ -2,6 +2,8 @@
 
 Register a versioned analysis plan for each benchmark track. Freeze the target population, eligibility, budget, outcomes, estimands, block design, method variants, tuning rules, missing-data treatment and multiplicity family before inspecting held-out results. Keep the realized analysis and any deviations with the report. These are proposed procedures, with no Phase 1 measurements.
 
+The Phase 4 implementation applies these procedures to the initial scalar tracks. Its demonstration reports use a fixed-suite descriptive analysis and a paired bootstrap over independent repeats within each instance. Inferential tests require an explicit analysis configuration and its stated block and difference assumptions. [Phase 4 metrics and comparison design](PHASE_4_EXECUTION_AND_ANALYSIS.md#metrics-and-comparison-design)
+
 ## Fair comparison and reproducibility
 
 | Protocol | Use | Accounting |

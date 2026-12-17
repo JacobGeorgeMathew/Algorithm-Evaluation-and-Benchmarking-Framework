@@ -17,6 +17,8 @@ class AlgorithmCapabilities(Model):
     budget_axes: Annotated[tuple[BudgetAxis, ...], Field(min_length=1)]
     determinism: Literal["deterministic", "stochastic", "configuration_dependent"]
     optional_diagnostics: tuple[Identifier, ...] = ()
+    handoff_outputs: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda value: not value)
+    supports_memetic_callback: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def validate_available_inputs(self) -> Self:
@@ -64,6 +66,7 @@ class PipelineStage(Model):
     inputs: tuple[Identifier, ...] = ()
     outputs: tuple[Identifier, ...] = ()
     wall_cap_ns: PositiveCount | None = None
+    required_handoffs: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda value: not value)
 
 
 class PipelineEdge(Model):
@@ -79,6 +82,12 @@ class PipelineAllocation(Model):
     finalization_reserve_ns: Count = 0
 
 
+class MemeticSchedule(Model):
+    parent_stage: Identifier
+    local_stage: Identifier
+    every_generations: PositiveCount = 1
+
+
 class PipelineVersion(Definition):
     scheduler: Literal["sequential", "memetic", "solver_assisted", "cooperative"]
     stages: Annotated[tuple[PipelineStage, ...], Field(min_length=1)]
@@ -88,6 +97,7 @@ class PipelineVersion(Definition):
     selection_policy_ref: Ref
     retention_policy_ref: Ref
     max_invocations: PositiveCount | None = None
+    memetic: MemeticSchedule | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def validate_graph(self) -> Self:
@@ -97,13 +107,29 @@ class PipelineVersion(Definition):
             raise ValueError("pipeline stage IDs must be unique")
         if self.scheduler in ("cooperative", "memetic") and self.max_invocations is None:
             raise ValueError("repeated scheduling requires max_invocations")
+        if (self.scheduler == "memetic") != (self.memetic is not None):
+            raise ValueError("memetic scheduling requires an explicit parent and local stage")
+        if self.memetic and (
+            self.memetic.parent_stage not in stages or self.memetic.local_stage not in stages
+            or order[self.memetic.parent_stage] >= order[self.memetic.local_stage]
+        ):
+            raise ValueError("memetic local stage must follow its parent stage")
+        if self.scheduler == "cooperative" and (len(stages) < 2 or self.max_invocations < len(stages)):
+            raise ValueError("cooperative scheduling requires at least one turn per agent")
+        for stage in self.stages:
+            if len(set(stage.inputs)) != len(stage.inputs) or len(set(stage.outputs)) != len(stage.outputs):
+                raise ValueError("Stage port names must be unique")
+            if not set(stage.required_handoffs) <= set(stage.inputs) - {"canonical_instance"}:
+                raise ValueError("Required handoffs must name declared stage input ports")
         targets = set()
         for edge in self.edges:
             source, target = stages.get(edge.from_stage), stages.get(edge.to_stage)
             if source is None or target is None or edge.from_port not in source.outputs or edge.to_port not in target.inputs:
                 raise ValueError("pipeline edge references an unknown port")
-            if self.scheduler in ("sequential", "solver_assisted") and order[source.id] >= order[target.id]:
-                raise ValueError("sequential and solver-assisted pipelines must be in topological order")
+            if self.scheduler != "cooperative" and order[source.id] >= order[target.id]:
+                raise ValueError("non-cooperative pipelines must be in topological order")
+            if self.scheduler == "cooperative" and source == target:
+                raise ValueError("cooperative exchanges require distinct agents")
             destination = (target.id, edge.to_port)
             if destination in targets:
                 raise ValueError("pipeline input ports require a single source")

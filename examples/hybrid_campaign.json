@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "id": "phase5-strip-ablation",
+  "version": "1",
+  "suite_ref": {"id": "strip-hybrids", "version": "1"},
+  "track_ref": {"id": "strip-wall", "version": "1"},
+  "split": "test",
+  "methods": [{"method": {"kind": "algorithm", "id": "bottom-left", "version": "1"}}],
+  "budgets": [{"axis": "wall_time_ns", "limit": 2300000000}],
+  "root_seed": "314159",
+  "replicates": 2,
+  "execution_profile_ref": {"id": "local-sequential", "version": "1"},
+  "controls": {"record_checkpoints": true}
+}

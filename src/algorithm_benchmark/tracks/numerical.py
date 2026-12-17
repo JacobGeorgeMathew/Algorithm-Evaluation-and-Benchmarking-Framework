@@ -66,6 +66,7 @@ class Search:
     best: tuple[float, ...] | None = None
     value: float | None = None
     best_position: ResourcePrefix | None = None
+    cpm: CPM | None = None
 
     def evaluate(self, point, context: RunContext) -> float:
         vector = tuple(float(x) for x in point)
@@ -76,6 +77,11 @@ class Search:
             self.best_position = ResourcePrefix(
                 elapsed_ns=context.elapsed_ns(), objective_evaluations=self.oracle.evaluations,
             )
+            if context.publish is not None and self.cpm is not None and context.timely(self.best_position.elapsed_ns):
+                context.publish(delivered(
+                    self.cpm, context, {"x": list(vector)}, self.best_position, {"search_objective": self.value},
+                    partial=True, suffix=f"eval-{self.oracle.evaluations}",
+                ))
         return float(value)
 
 
@@ -90,7 +96,7 @@ def _search(cpm: CPM, context: RunContext) -> Search:
     data = bbob_input(cpm)
     if context.budget.axis != "objective_evaluations" or not isinstance(context.oracle, CountedOracle):
         raise BenchmarkError("BBOB search requires an injected, evaluation-budgeted oracle")
-    return Search(bounds=((data.lower, data.upper),) * data.dimension, oracle=context.oracle)
+    return Search(bounds=((data.lower, data.upper),) * data.dimension, oracle=context.oracle, cpm=cpm)
 
 
 def _normalize(outcome: SearchOutcome, cpm: CPM, context: RunContext) -> AdapterResult:

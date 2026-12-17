@@ -7,12 +7,17 @@ from .common import (
     Budget, Count, Definition, Digest, Identifier, Json, Model, PositiveCount, Ref, SeedDecimal,
     Split, Text, UtcTimestamp, VersionedRecord,
 )
-from .method import MethodRef
+from .method import MethodRef, PipelineVersion
 
 
 class MethodSelection(Model):
     method: MethodRef
     parameters: dict[str, Json] = Field(default_factory=dict)
+
+
+class ExecutionControls(Model):
+    runtime_limit_ns: PositiveCount | None = None
+    record_checkpoints: bool = True
 
 
 class Campaign(Definition):
@@ -25,6 +30,9 @@ class Campaign(Definition):
     replicates: PositiveCount = 1
     execution_profile_ref: Ref
     instance_refs: tuple[Ref, ...] = ()
+    controls: ExecutionControls | None = Field(default=None, exclude_if=lambda value: value is None)
+    pipelines: tuple[PipelineVersion, ...] = Field(default=(), exclude_if=lambda value: not value)
+    ablations: tuple["AblationContrast", ...] = Field(default=(), exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def validate_selections(self) -> Self:
@@ -32,6 +40,25 @@ class Campaign(Definition):
             raise ValueError("campaign instance references must be unique")
         if len(set(self.budgets)) != len(self.budgets):
             raise ValueError("campaign budgets must be unique")
+        if len({item.ref for item in self.pipelines}) != len(self.pipelines):
+            raise ValueError("campaign pipeline definitions must be unique")
+        methods = {selection.method for selection in self.methods}
+        if any(contrast.baseline not in methods or contrast.variant not in methods for contrast in self.ablations):
+            raise ValueError("ablation arms must be included in the campaign methods")
+        return self
+
+
+class AblationContrast(Model):
+    name: Identifier
+    baseline: MethodRef
+    variant: MethodRef
+    design: Literal["equal_budget", "matched_prefix"]
+    prefix_stage: Identifier | None = None
+
+    @model_validator(mode="after")
+    def validate_arms(self) -> Self:
+        if self.baseline == self.variant or (self.design == "matched_prefix") != (self.prefix_stage is not None):
+            raise ValueError("ablation requires distinct arms and a prefix stage for matched-prefix studies")
         return self
 
 
@@ -71,6 +98,15 @@ class ExperimentConfig(VersionedRecord):
     evaluation_profile_ref: Ref
     metric_profile_ref: Ref
     hashing_profile: Literal["canonical-json-v1"] = CANONICAL_JSON_PROFILE
+    controls: ExecutionControls | None = Field(default=None, exclude_if=lambda value: value is None)
+    pipeline: PipelineVersion | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @property
+    def wall_limit_ns(self) -> int | None:
+        runtime = self.controls.runtime_limit_ns if self.controls else None
+        if self.budget.axis == "wall_time_ns":
+            return min(runtime, self.budget.limit) if runtime is not None else self.budget.limit
+        return runtime
 
     @property
     def config_sha256(self) -> str:

@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "id": "phase4-bbob-comparison",
+  "version": "1",
+  "suite_ref": {
+    "id": "bbob-phase3",
+    "version": "1"
+  },
+  "track_ref": {
+    "id": "bbob-counted-box",
+    "version": "1"
+  },
+  "split": "test",
+  "methods": [
+    {
+      "method": {
+        "kind": "algorithm",
+        "id": "random-search",
+        "version": "1"
+      }
+    },
+    {
+      "method": {
+        "kind": "algorithm",
+        "id": "differential-evolution",
+        "version": "1"
+      },
+      "parameters": {
+        "population_size": 10
+      }
+    }
+  ],
+  "budgets": [
+    {
+      "axis": "objective_evaluations",
+      "limit": 61
+    }
+  ],
+  "root_seed": "214162",
+  "replicates": 3,
+  "execution_profile_ref": {
+    "id": "local-sequential",
+    "version": "1"
+  },
+  "controls": {
+    "record_checkpoints": true,
+    "runtime_limit_ns": 10000000000
+  }
+}

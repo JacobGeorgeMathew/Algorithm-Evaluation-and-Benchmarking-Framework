@@ -8,6 +8,7 @@ from ..errors import BenchmarkError
 from ..models.common import ArtifactRef, Definition, Json, Ref
 from ..models.experiment import Attempt, BudgetUsed, EnvironmentManifest, ExperimentConfig, MetricProfile, Plan, RunEvent, TerminationReason
 from ..models.method import AlgorithmVersion
+from ..models.pipeline import StageExchange, StageExecution
 from ..models.problem import ProblemDefinition, ProblemInstance
 from ..models.solution import (
     CSM, CandidateBatch, ConstraintResult, ObjectiveValue, Solution, SolutionAudit, SolutionSet, ValidationResult,
@@ -81,8 +82,16 @@ class Repository:
                 digest = experiment.config_sha256
                 if experiment.campaign_ref != plan.campaign.ref or experiment.experiment_id != f"exp-{digest}":
                     raise BenchmarkError("Experiment does not match its campaign or configuration digest")
-                if experiment.method.kind == "algorithm" and "algorithm" not in experiment.seed.named_streams:
-                    raise BenchmarkError("A resolved stand-alone experiment needs an algorithm seed stream")
+                if "algorithm" not in experiment.seed.named_streams:
+                    raise BenchmarkError("A resolved experiment needs an algorithm seed stream")
+                if experiment.method.kind == "pipeline":
+                    expected = Ref(id=experiment.method.id, version=experiment.method.version)
+                    if experiment.pipeline is None or experiment.pipeline.ref != expected or (
+                        self._definition_body(connection, "pipeline", expected) != _json(experiment.pipeline)
+                    ):
+                        raise BenchmarkError("Pipeline trial is missing its exact frozen definition")
+                elif experiment.pipeline is not None:
+                    raise BenchmarkError("Standalone trial cannot carry a pipeline definition")
                 existing = connection.execute(select(configs.c.config_json).where(
                     configs.c.experiment_id == experiment.experiment_id,
                 )).scalar_one_or_none()
@@ -225,9 +234,11 @@ class Repository:
         refs = self._config_references(connection, experiment)
         definition = decode_model(ProblemDefinition, self._definition_body(connection, "problem_definition", refs["problem_definition"]))
         elapsed_ns = max(group.checkpoint.elapsed_ns for group in batch.sets)
+        stages = {solution.stage_execution_id for solution in batch.candidates}
         checkpoint = self._event(
             connection, run.run_id, "checkpoint", elapsed_ns,
             payload={"solution_ids": [solution.solution_id for solution in batch.candidates]},
+            stage_execution_id=next(iter(stages)) if len(stages) == 1 else None,
         )
         candidates = self.tables["solution"]
         lineage = self.tables["solution_lineage"]
@@ -251,6 +262,10 @@ class Repository:
             connection.execute(candidates.insert().values(
                 run_id=run.run_id, solution_id=solution.solution_id, artifact_sha256=artifact, body=_json(solution),
             ))
+            if solution.stage_execution_id is not None:
+                connection.execute(self.tables["stage_candidate"].insert().values(
+                    run_id=run.run_id, solution_id=solution.solution_id, execution_id=solution.stage_execution_id,
+                ))
             for parent_id in solution.parent_solution_ids:
                 connection.execute(lineage.insert().values(
                     run_id=run.run_id, solution_id=solution.solution_id, parent_solution_id=parent_id,
@@ -276,6 +291,58 @@ class Repository:
             self._record_batch(connection, run, batch)
             self._update_attempt(connection, run, candidate_availability="partial")
 
+    def record_stage_event(self, run_id: str, owner_id: str, event: StageExecution | StageExchange) -> None:
+        table = self.tables["stage_execution"]
+        with self.database.transaction(write=True) as connection:
+            run = self._attempt(connection, run_id)
+            self._check_owner(run, owner_id, "running")
+            config = self._config(connection, run.experiment_id)
+            if event.run_id != run_id or config.pipeline is None:
+                raise BenchmarkError("Stage event does not belong to the current pipeline attempt")
+            if isinstance(event, StageExchange):
+                if sha256_json(event.payload) != event.payload_sha256:
+                    raise BenchmarkError("Stage exchange payload checksum mismatch")
+                connection.execute(self.tables["stage_exchange"].insert().values(
+                    run_id=run_id, exchange_id=event.exchange_id, source_execution_id=event.source_stage_execution_id,
+                    target_execution_id=event.target_stage_execution_id, source_solution_id=event.source_solution_id,
+                    elapsed_ns=event.elapsed_ns, body=_json(event),
+                ))
+                self._event(connection, run_id, "stage_handoff", event.elapsed_ns,
+                            stage_execution_id=event.target_stage_execution_id, payload={"exchange_id": event.exchange_id})
+                return
+            if not any(stage.id == event.stage_id and stage.algorithm_ref == event.algorithm_ref for stage in config.pipeline.stages):
+                raise BenchmarkError("Stage event disagrees with the frozen pipeline")
+            keys = {"run_id": run_id, "execution_id": event.execution_id}
+            if event.status == "running":
+                connection.execute(table.insert().values(
+                    **keys, ordinal=event.ordinal, parent_id=event.parent_id, status=event.status, body=_json(event),
+                ))
+                self._event(connection, run_id, "stage_started", event.started_ns, stage_execution_id=event.execution_id,
+                            payload={"stage_id": event.stage_id, "lease_ns": event.lease_ns})
+                return
+            existing = connection.execute(select(table.c.body).filter_by(**keys, status="running")).scalar_one_or_none()
+            if existing is None or event.ended_ns is None:
+                raise BenchmarkError("A stage must be running before it can finish")
+            previous = decode_model(StageExecution, existing)
+            immutable = ("ordinal", "stage_id", "parent_id", "algorithm_ref", "parameters", "seed", "started_ns", "lease_ns")
+            if any(getattr(event, key) != getattr(previous, key) for key in immutable):
+                raise BenchmarkError("Stage finish changed the allocated execution")
+            if event.output_solution_id is not None:
+                candidates = self.tables["stage_candidate"]
+                if connection.execute(select(candidates.c.solution_id).filter_by(
+                    **keys, solution_id=event.output_solution_id,
+                )).scalar_one_or_none() is None:
+                    raise BenchmarkError("Stage output is not a durable candidate for this execution")
+            self._close_stage(connection, event, event.ended_ns)
+
+    def _close_stage(self, connection: Connection, stage: StageExecution, timestamp: int) -> None:
+        table = self.tables["stage_execution"]
+        connection.execute(table.update().where(
+            table.c.run_id == stage.run_id, table.c.execution_id == stage.execution_id,
+        ).values(status=stage.status, body=_json(stage)))
+        self._event(connection, stage.run_id, "stage_finished", timestamp, stage_execution_id=stage.execution_id,
+                    payload={"status": stage.status, "output_solution_id": stage.output_solution_id})
+
     def _finish(
         self, connection: Connection, run: Attempt, reason: TerminationReason,
         budget: BudgetUsed, details: str | None, diagnostics: dict[str, Json] | None = None,
@@ -283,6 +350,17 @@ class Repository:
         last = self._last_event(connection, run.run_id)
         last_elapsed = 0 if last is None else last.elapsed_ns
         elapsed = last_elapsed if budget.wall_time_ns is None else budget.wall_time_ns
+        stage_table = self.tables["stage_execution"]
+        active = connection.execute(select(stage_table.c.body).filter_by(
+            run_id=run.run_id, status="running",
+        ).order_by(stage_table.c.ordinal.desc())).scalars().all()
+        for body in active:
+            stage = decode_model(StageExecution, body)
+            terminal = StageExecution.model_validate({
+                **stage.model_dump(), "status": "time_limit" if reason == "time_limit" else "cancelled",
+                "ended_ns": budget.wall_time_ns, "details": "Root attempt ended before a stage terminal message",
+            })
+            self._close_stage(connection, terminal, elapsed)
         table = self.tables["solution"]
         has_candidates = connection.execute(select(table.c.solution_id).filter_by(run_id=run.run_id).limit(1)).first() is not None
         availability = "none"
@@ -323,6 +401,13 @@ class Repository:
                         connection, run, "worker_lost", BudgetUsed(), "Previous local owner exited",
                     ))
             return tuple(recovery)
+
+    def annotate_run(self, run_id: str, diagnostics: dict[str, Json]) -> None:
+        with self.database.transaction(write=True) as connection:
+            attempt = self._attempt(connection, run_id)
+            if attempt.execution_state != "terminal":
+                raise BenchmarkError("Post-run diagnostics require a terminal attempt")
+            self._update_attempt(connection, attempt, diagnostics={**attempt.diagnostics, **diagnostics})
 
     def _solutions(self, connection: Connection, run_id: str) -> tuple[Solution, ...]:
         table = self.tables["solution"]
@@ -455,54 +540,97 @@ class Repository:
 
     def snapshot(self, experiment_id: str) -> dict[str, object]:
         with self.database.transaction() as connection:
-            config = self._config(connection, experiment_id)
-            attempts = self._attempts(connection, experiment_id)
-            refs = self._config_references(connection, config)
-            definitions = {
-                kind: load_json(self._definition_body(connection, kind, ref)) for kind, ref in refs.items()
-            }
-            profile = decode_model(
-                MetricProfile, self._definition_body(connection, "metric_profile", config.metric_profile_ref),
+            return self._snapshot(connection, experiment_id)
+
+    def campaign_snapshot(self, campaign: Ref) -> list[dict[str, object]]:
+        links = self.tables["experiment_definition"]
+        with self.database.transaction() as connection:
+            ids = connection.execute(select(links.c.experiment_id).filter_by(
+                kind="campaign", stable_id=campaign.id, version=campaign.version,
+            ).order_by(links.c.experiment_id)).scalars().all()
+            if not ids:
+                raise BenchmarkError(f"No planned trials for {campaign.id}@{campaign.version}")
+            return [self._snapshot(connection, experiment_id) for experiment_id in ids]
+
+    def save_research_output(
+        self, kind: str, document: dict[str, object], artifacts: dict[str, ArtifactRef],
+    ) -> str:
+        table = self.tables["research_output"]
+        links = self.tables["research_artifact"]
+        manifest = {name: ref.model_dump(mode="json") for name, ref in artifacts.items()}
+        body = {"document": document, "artifacts": manifest}
+        output_id = f"{kind}-{sha256_json(body)}"
+        with self.database.transaction(write=True) as connection:
+            existing = connection.execute(select(table.c.output_id).filter_by(output_id=output_id)).scalar_one_or_none()
+            if existing is None:
+                connection.execute(table.insert().values(output_id=output_id, kind=kind, body=_json(body)))
+            for name, artifact in artifacts.items():
+                digest = self._artifact(connection, artifact)
+                if existing is None:
+                    connection.execute(links.insert().values(
+                        output_id=output_id, name=name, sha256=digest, media_type=artifact.media_type,
+                    ))
+        return output_id
+
+    def _snapshot(self, connection: Connection, experiment_id: str) -> dict[str, object]:
+        config = self._config(connection, experiment_id)
+        attempts = self._attempts(connection, experiment_id)
+        refs = self._config_references(connection, config)
+        definitions = {
+            kind: load_json(self._definition_body(connection, kind, ref)) for kind, ref in refs.items()
+        }
+        profile = decode_model(
+            MetricProfile, self._definition_body(connection, "metric_profile", config.metric_profile_ref),
+        )
+        definitions["metrics"] = [
+            load_json(self._definition_body(connection, "metric", ref)) for ref in profile.metric_refs
+        ]
+        instance = decode_model(
+            ProblemInstance, self._definition_body(connection, "benchmark_instance", config.instance_ref),
+        )
+        references = set()
+        if instance.input.kind == "artifact":
+            references.add(instance.input.artifact)
+        events = self.tables["run_event"]
+        assessments = self.tables["run_assessment"]
+        bundles = []
+        for run in attempts:
+            event_bodies = connection.execute(select(events.c.body).filter_by(run_id=run.run_id).order_by(events.c.seq)).scalars()
+            csm = self._csm(connection, run.run_id)
+            references.update(
+                solution.decisions.artifact for solution in csm.candidates if solution.decisions.kind == "artifact"
             )
-            definitions["metrics"] = [
-                load_json(self._definition_body(connection, "metric", ref)) for ref in profile.metric_refs
+            assessment_rows = connection.execute(select(assessments).filter_by(run_id=run.run_id).order_by(
+                assessments.c.assessment_id,
+            )).mappings()
+            bundles.append({
+                "attempt": run.model_dump(mode="json"),
+                "environment": load_json(self._definition_body(connection, "environment", run.environment_manifest_ref)),
+                "events": [load_json(body) for body in event_bodies], "csm": csm.model_dump(mode="json"),
+                "assessments": [dict(row) for row in assessment_rows],
+            })
+            if config.pipeline is not None:
+                for field, name, order in (("stages", "stage_execution", "ordinal"), ("exchanges", "stage_exchange", "elapsed_ns")):
+                    table = self.tables[name]
+                    values = connection.execute(select(table.c.body).filter_by(run_id=run.run_id).order_by(table.c[order])).scalars()
+                    bundles[-1][field] = [load_json(body) for body in values]
+        artifact_manifest = []
+        for reference in sorted(references, key=lambda item: (item.sha256, item.media_type)):
+            if self.artifacts is None:
+                raise BenchmarkError("An artifact store is required to export referenced blobs")
+            self.artifacts.verify(reference)
+            artifact_manifest.append({
+                **reference.model_dump(mode="json"),
+                "path": self.artifacts.relative_path(reference).as_posix(),
+            })
+        content = {
+            "schema_version": "1.0", "hashing_profile": config.hashing_profile,
+            "config_sha256": config.config_sha256, "configuration": config.model_dump(mode="json"),
+            "definitions": definitions, "attempts": bundles, "artifact_manifest": artifact_manifest,
+        }
+        if config.pipeline is not None:
+            stage_algorithms = dict.fromkeys(stage.algorithm_ref for stage in config.pipeline.stages)
+            definitions["stage_algorithms"] = [
+                load_json(self._definition_body(connection, "algorithm", ref)) for ref in stage_algorithms
             ]
-            instance = decode_model(
-                ProblemInstance, self._definition_body(connection, "benchmark_instance", config.instance_ref),
-            )
-            references = set()
-            if instance.input.kind == "artifact":
-                references.add(instance.input.artifact)
-            events = self.tables["run_event"]
-            assessments = self.tables["run_assessment"]
-            bundles = []
-            for run in attempts:
-                event_bodies = connection.execute(select(events.c.body).filter_by(run_id=run.run_id).order_by(events.c.seq)).scalars()
-                csm = self._csm(connection, run.run_id)
-                references.update(
-                    solution.decisions.artifact for solution in csm.candidates if solution.decisions.kind == "artifact"
-                )
-                assessment_rows = connection.execute(select(assessments).filter_by(run_id=run.run_id).order_by(
-                    assessments.c.assessment_id,
-                )).mappings()
-                bundles.append({
-                    "attempt": run.model_dump(mode="json"),
-                    "environment": load_json(self._definition_body(connection, "environment", run.environment_manifest_ref)),
-                    "events": [load_json(body) for body in event_bodies], "csm": csm.model_dump(mode="json"),
-                    "assessments": [dict(row) for row in assessment_rows],
-                })
-            artifact_manifest = []
-            for reference in sorted(references, key=lambda item: (item.sha256, item.media_type)):
-                if self.artifacts is None:
-                    raise BenchmarkError("An artifact store is required to export referenced blobs")
-                self.artifacts.verify(reference)
-                artifact_manifest.append({
-                    **reference.model_dump(mode="json"),
-                    "path": self.artifacts.relative_path(reference).as_posix(),
-                })
-            content = {
-                "schema_version": "1.0", "hashing_profile": config.hashing_profile,
-                "config_sha256": config.config_sha256, "configuration": config.model_dump(mode="json"),
-                "definitions": definitions, "attempts": bundles, "artifact_manifest": artifact_manifest,
-            }
-            return {**content, "snapshot_sha256": sha256_json(content)}
+        return {**content, "snapshot_sha256": sha256_json(content)}

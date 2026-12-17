@@ -34,11 +34,23 @@ class Registry[DefinitionT: Definition]:
         except KeyError as exc:
             raise BenchmarkError(f"Unknown {self.model.__name__}: {reference.id}@{reference.version}") from exc
 
+    def __contains__(self, reference: Ref) -> bool:
+        return reference in self._records
+
 
 @dataclass(frozen=True)
 class AdapterBinding:
     adapter: AlgorithmAdapter[Any, Any]
     check: Callable[[CPM, BenchmarkTrack, Budget], CompatibilityReport] | None = None
+
+
+@dataclass(frozen=True)
+class HandoffBinding:
+    source_port: str
+    target_port: str
+    definition_ref: Ref
+    convert: Callable[[CPM, object], BaseModel]
+    requires_feasible: bool = False
 
 
 @dataclass
@@ -83,6 +95,7 @@ class Catalog:
         self.evaluators = _CodeRegistry[Evaluator]("evaluator")
         self.oracles = _CodeRegistry[Callable[[CPM], ObjectiveOracle]]("objective oracle")
         self.adapters = _CodeRegistry[AdapterBinding]("adapter")
+        self.handoffs = _CodeRegistry[HandoffBinding]("stage handoff")
         self.artifacts = artifacts
 
     def resolve(self, instance_ref: Ref) -> CPM:
@@ -101,7 +114,7 @@ class Catalog:
 
     def resolve_algorithm(self, selection: MethodSelection) -> tuple[AlgorithmVersion, BaseModel]:
         if selection.method.kind != "algorithm":
-            raise BenchmarkError("Pipeline execution is outside Phase 2 planning")
+            raise BenchmarkError("Resolve a pipeline through its stage bindings")
         method_ref = Ref(id=selection.method.id, version=selection.method.version)
         algorithm = self.algorithms.get(method_ref)
         self.adapters.get(algorithm.adapter_ref)
@@ -116,7 +129,10 @@ class Catalog:
             raise BenchmarkError(f"Invalid parameters for {algorithm.id}@{algorithm.version}: {exc}") from exc
         return algorithm, params
 
-    def check(self, cpm: CPM, track: BenchmarkTrack, method: AlgorithmVersion, budget: Budget) -> CompatibilityReport:
+    def check(
+        self, cpm: CPM, track: BenchmarkTrack, method: AlgorithmVersion, budget: Budget, *,
+        stage_inputs: tuple[str, ...] = (),
+    ) -> CompatibilityReport:
         capabilities = method.capabilities
         definition = cpm.problem_definition
         mode = "single" if len(definition.objectives) == 1 else "multi"
@@ -131,7 +147,7 @@ class Catalog:
             reasons.append("Method declares no constraint handling")
         if budget.axis != track.budget_axis or budget.axis not in capabilities.budget_axes:
             reasons.append("Budget axis is incompatible with the track or method")
-        unavailable_inputs = set(capabilities.required_input) - set(track.allowed_information)
+        unavailable_inputs = set(capabilities.required_input) - set(track.allowed_information) - set(stage_inputs)
         if unavailable_inputs:
             reasons.append(f"Track cannot supply required inputs: {', '.join(sorted(unavailable_inputs))}")
         binding = self.adapters.get(method.adapter_ref)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "algorithm-benchmarking"
-version = "0.3.0"
+version = "0.5.0"
 description = "Reproducible experimentation foundations for optimization benchmarking"
 requires-python = ">=3.12"
 dependencies = [
@@ -19,6 +19,9 @@ algorithm-benchmark = "algorithm_benchmark.cli:main"
 [project.optional-dependencies]
 numerical = ["ioh==0.4.2", "numpy==2.5.5", "scipy==1.18.1"]
 spatial = ["ortools==9.15.6755"]
+analysis = ["numpy==2.5.5", "scipy==1.18.1", "matplotlib>=3.9,<4"]
+exchange = ["coco-experiment>=2.6,<3", "cocopp>=2.6,<3", "iohinspector>=0.0.1,<1"]
+monitor = ["psutil>=6,<9"]
 
 [dependency-groups]
 dev = ["pytest>=8.3,<10"]

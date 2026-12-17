@@ -135,6 +135,8 @@ A `PipelineVersion` identifies a finite stage graph plus scheduler, allocation, 
 
 A campaign is a frozen design manifest (splits, track, method parameter sets, budgets, replication rules, resource and analysis policy). An experiment is one planned trial on one instance with one method, budget and seed. Explicit native caps and safety deadlines are secondary guardrails when they differ from the comparison axis. Attempt records add realized environment, start/end datetime, deadline, counters and status. A retry is a new attempt of the same experiment.
 
+Pipeline trials embed their frozen `PipelineVersion` alongside resolved stage parameters. Campaigns can declare project-local graphs and versioned ablation contrasts. A stage invocation has its own seed, ordinal, lease, elapsed timestamps, parent and output identity. A typed exchange ties the receiving stage to a same-run source candidate and records the transform version, payload digest and conversion time. [Phase 5 interfaces](PHASE_5_HYBRID_PIPELINES.md#execution-and-accounting)
+
 Hash the resolved scientific configuration including campaign, instance, method and replicate, excluding the allocated experiment ID and runtime observations. Record named seed streams and their mappings in the manifest. For deterministic fixtures, verify that matching inputs and versions reproduce canonical decisions and audited metrics. For deadline-driven and parallel methods, replay the protocol and provenance and record any variation in incumbents or timing.
 
 ## Run results and Canonical Solution Model

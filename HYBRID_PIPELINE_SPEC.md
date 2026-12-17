@@ -6,10 +6,12 @@ A hybrid is a registered method with an immutable graph, scheduler, allocations,
 
 | Type | Control and example | Planned coverage |
 |---|---|---|
-| Sequential | Directed acyclic stage graph with explicit successor dependencies. MaxRects generates a layout and SA refines a pinned grid encoding. | Phase 5 first implementation, scheduled stage by stage. |
-| Memetic | A GA issues local-search calls on selected individuals at fixed generation or evaluation checkpoints. The definition names the trigger, per-call cap, candidate selector, reinsertion rule and maximum number of calls. | Phase 5 after sequential support. Local-search calls get nested stage execution IDs under the GA stage. |
-| Solver-assisted | GA candidates feed a CP-SAT repair, bounded refinement or hint. The transform tags which semantics apply, including which decisions are fixed and what objective the repair uses. | Phase 5 through the same sequential contract, with fallback and strict mapping checks. |
-| Cooperative | Concurrent or round-robin agents exchange typed candidates through a bounded shared archive. A round schedule or versioned message protocol fixes triggers, admission, deduplication and late-message handling. | Design only for Phase 1. Pilot deterministic round-robin before asynchronous scheduling. Asynchronous trials require resource and replay evidence before confirmatory use. |
+| Sequential | A directed acyclic stage graph declares successor dependencies. | Bottom-Left supplies a feasible layout to grid-based simulated annealing. |
+| Memetic | A GA calls local search at configured generation boundaries. The definition identifies the parent, child, cadence and invocation limit. | Bounded swap descent returns a chromosome to the GA for improvement-gated reinsertion. Local invocations have nested IDs and leases. |
+| Solver-assisted | GA candidates feed a model-based repair or refinement stage. | CP-SAT receives versioned coordinate hints and optimizes the unchanged integer strip formulation under its remaining lease. |
+| Cooperative | A deterministic schedule specifies exchange sources and agent turns. | Two annealing agents run round-robin with one retained incumbent per source agent. Concurrent agent execution remains a future extension. |
+
+The initial schedulers run the common wall-time protocol and are used in the executable strip ablation study. See [Phase 5 execution, experiments and report](PHASE_5_HYBRID_PIPELINES.md).
 
 ## Stage contract
 

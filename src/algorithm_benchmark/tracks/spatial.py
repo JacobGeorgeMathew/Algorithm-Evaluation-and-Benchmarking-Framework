@@ -13,7 +13,7 @@ from ..models.problem import CPM
 from ..ports import AdapterResult, RunContext
 from ..registry import AdapterBinding, Catalog
 from ._result import delivered
-from .strip import FORMULATION, Placement, StripDecision, StripInput, register_strip_formulation, strip_input
+from .strip import FORMULATION, Placement, Rectangle, StripDecision, StripInput, register_strip_formulation, strip_input
 
 ORTOOLS_VERSION = "9.15.6755"
 
@@ -52,82 +52,94 @@ class _SpatialResult:
 
 
 class BottomLeftAdapter(_SpatialResult):
-    def prepare(self, cpm: CPM, parameters: BaseModel, context: RunContext) -> tuple[StripInput, BottomLeftParameters]:
-        return strip_input(cpm), BottomLeftParameters.model_validate(parameters)
+    def prepare(self, cpm: CPM, parameters: BaseModel, context: RunContext) -> tuple[CPM, StripInput, BottomLeftParameters]:
+        return cpm, strip_input(cpm), BottomLeftParameters.model_validate(parameters)
 
-    def execute(self, prepared: tuple[StripInput, BottomLeftParameters], context: RunContext) -> SpatialOutcome:
-        data, params = prepared
+    def execute(self, prepared: tuple[CPM, StripInput, BottomLeftParameters], context: RunContext) -> SpatialOutcome:
+        cpm, data, params = prepared
         ordered = data.items
         if params.order == "area_desc":
             ordered = tuple(sorted(ordered, key=lambda item: (-item.w * item.h, item.id)))
-        positions: list[Placement] = []
-        boxes: list[tuple[int, int, int, int]] = []
-        xs, ys = {0}, {0}
-        last_decision, last_position = None, None
-        status = "packed"
-        blocked = None
-        checks = 0
+        return pack_order(cpm, data, ordered, context, order=params.order)
 
-        for item in ordered:
-            if not context.remaining_wall_ns():
-                status = "wall_limit"
-                break
-            choice = None
-            ordered_xs = sorted(xs)
-            for y in sorted(ys):
-                if y + item.h > data.height_cap:
-                    break
-                for x in ordered_xs:
-                    if not context.remaining_wall_ns():
-                        status = "wall_limit"
-                        break
-                    if x + item.w > data.width:
-                        break
-                    checks += 1
-                    if all(x + item.w <= left or x >= right or y + item.h <= bottom or y >= top for left, bottom, right, top in boxes):
-                        choice = (x, y)
-                        break
-                if choice is not None or status == "wall_limit":
-                    break
-            if status == "wall_limit":
-                break
-            if choice is None:
-                blocked, status = item.id, "blocked"
-                break
-            x, y = choice
-            positions.append(Placement(id=item.id, x=x, y=y))
-            boxes.append((x, y, x + item.w, y + item.h))
-            xs.add(x + item.w)
-            ys.add(y + item.h)
-            canonical = StripDecision(placements=tuple(positions))
-            elapsed = context.elapsed_ns()
-            if elapsed > context.budget.limit:
-                status = "wall_limit"
-                break
-            last_decision, last_position = canonical, ResourcePrefix(elapsed_ns=elapsed)
 
-        placed_count = len(last_decision.placements) if last_decision else 0
-        # A blocked first placement is an auditable empty partial layout if discovered in time.
-        if last_decision is None and status == "blocked":
-            elapsed = context.elapsed_ns()
-            if elapsed <= context.budget.limit:
-                last_decision, last_position = StripDecision(placements=()), ResourcePrefix(elapsed_ns=elapsed)
-        return SpatialOutcome(
-            reason="time_limit" if status == "wall_limit" else "completed",
-            diagnostics={
-                "status": status, "order": params.order, "placed_items": placed_count,
-                "unplaced_items": len(ordered) - placed_count, "blocked_item": blocked, "position_checks": checks,
-            },
-            decision=last_decision, position=last_position, partial=placed_count != len(ordered),
-        )
+def pack_order(
+    cpm: CPM, data: StripInput, ordered: tuple[Rectangle, ...], context: RunContext, *, order: str,
+) -> SpatialOutcome:
+    """Decode a rectangle order with the shared Bottom-Left geometry."""
+    positions: list[Placement] = []
+    boxes: list[tuple[int, int, int, int]] = []
+    xs, ys = {0}, {0}
+    last_decision, last_position = None, None
+    status = "packed"
+    blocked = None
+    checks = 0
+
+    for item in ordered:
+        if not context.remaining_wall_ns():
+            status = "wall_limit"
+            break
+        choice = None
+        ordered_xs = sorted(xs)
+        for y in sorted(ys):
+            if y + item.h > data.height_cap:
+                break
+            for x in ordered_xs:
+                if not context.remaining_wall_ns():
+                    status = "wall_limit"
+                    break
+                if x + item.w > data.width:
+                    break
+                checks += 1
+                if all(x + item.w <= left or x >= right or y + item.h <= bottom or y >= top for left, bottom, right, top in boxes):
+                    choice = (x, y)
+                    break
+            if choice is not None or status == "wall_limit":
+                break
+        if status == "wall_limit":
+            break
+        if choice is None:
+            blocked, status = item.id, "blocked"
+            break
+        x, y = choice
+        positions.append(Placement(id=item.id, x=x, y=y))
+        boxes.append((x, y, x + item.w, y + item.h))
+        xs.add(x + item.w)
+        ys.add(y + item.h)
+        canonical = StripDecision(placements=tuple(positions))
+        elapsed = context.elapsed_ns()
+        if not context.timely(elapsed):
+            status = "wall_limit"
+            break
+        last_decision, last_position = canonical, ResourcePrefix(elapsed_ns=elapsed)
+        if context.publish is not None:
+            context.publish(delivered(
+                cpm, context, canonical.model_dump(mode="json"), last_position,
+                {"placed_items": len(positions)}, partial=True, suffix=f"placed-{len(positions)}",
+            ))
+
+    placed_count = len(last_decision.placements) if last_decision else 0
+    # A blocked first placement is an auditable empty partial layout if discovered in time.
+    if last_decision is None and status == "blocked":
+        elapsed = context.elapsed_ns()
+        if context.timely(elapsed):
+            last_decision, last_position = StripDecision(placements=()), ResourcePrefix(elapsed_ns=elapsed)
+    return SpatialOutcome(
+        reason="time_limit" if status == "wall_limit" else "completed",
+        diagnostics={
+            "status": status, "order": order, "placed_items": placed_count,
+            "unplaced_items": len(ordered) - placed_count, "blocked_item": blocked, "position_checks": checks,
+        },
+        decision=last_decision, position=last_position, partial=placed_count != len(ordered),
+    )
 
 
 class CPSATAdapter(_SpatialResult):
-    def prepare(self, cpm: CPM, parameters: BaseModel, context: RunContext) -> tuple[StripInput, CPSATParameters]:
-        return strip_input(cpm), CPSATParameters.model_validate(parameters)
+    def prepare(self, cpm: CPM, parameters: BaseModel, context: RunContext) -> tuple[CPM, StripInput, CPSATParameters]:
+        return cpm, strip_input(cpm), CPSATParameters.model_validate(parameters)
 
-    def execute(self, prepared: tuple[StripInput, CPSATParameters], context: RunContext) -> SpatialOutcome:
-        data, params = prepared
+    def execute(self, prepared: tuple[CPM, StripInput, CPSATParameters], context: RunContext) -> SpatialOutcome:
+        cpm, data, params = prepared
         seed = int(context.seed_decimal) % (2**31 - 1)
         controls = {"workers": params.workers, "random_seed": seed, "deterministic_limit": params.max_deterministic_time}
 
@@ -154,6 +166,24 @@ class CPSATAdapter(_SpatialResult):
             vertical.append(model.new_fixed_size_interval_var(y, item.h, f"iy-{item.id}"))
         model.add_no_overlap_2d(horizontal, vertical)
         model.minimize(height)
+        hint = (context.inputs or {}).get("placement_hint")
+        hinted: dict[str, Placement] = {}
+        if hint is not None:
+            for placement in StripDecision.model_validate(hint).placements:
+                if placement.id in hinted:
+                    raise BenchmarkError("A placement hint cannot assign an item twice")
+                hinted[placement.id] = placement
+        limit_by_id = {item.id: item for item in data.items}
+        if set(hinted) - limit_by_id.keys():
+            raise BenchmarkError("Placement hint contains an unknown rectangle")
+        for id, x, y in variables:
+            if id in hinted:
+                placement = hinted[id]
+                item = limit_by_id[id]
+                if not (0 <= placement.x <= data.width - item.w and 0 <= placement.y <= data.height_cap - item.h):
+                    raise BenchmarkError("Placement hint is outside the shared strip")
+                model.add_hint(x, placement.x)
+                model.add_hint(y, placement.y)
         invalid = model.validate()
         if invalid:
             return SpatialOutcome(reason="error", diagnostics={**controls, "native_status": "MODEL_INVALID"}, details=invalid)
@@ -164,6 +194,7 @@ class CPSATAdapter(_SpatialResult):
                 self.decision = None
                 self.position = None
                 self.objective = None
+                self.incumbents = 0
 
             def on_solution_callback(self) -> None:
                 if not context.remaining_wall_ns():
@@ -174,11 +205,17 @@ class CPSATAdapter(_SpatialResult):
                 ))
                 objective = self.value(height)
                 elapsed = context.elapsed_ns()
-                if elapsed > context.budget.limit:
+                if not context.timely(elapsed):
                     self.stop_search()
                     return
                 self.decision, self.position = placement, ResourcePrefix(elapsed_ns=elapsed)
                 self.objective = objective
+                self.incumbents += 1
+                if context.publish is not None:
+                    context.publish(delivered(
+                        cpm, context, placement.model_dump(mode="json"), self.position,
+                        {"search_objective": objective}, partial=True, suffix=f"incumbent-{self.incumbents}",
+                    ))
 
         solver = cp_model.CpSolver()
         solver.parameters.num_search_workers = params.workers
@@ -191,7 +228,7 @@ class CPSATAdapter(_SpatialResult):
             return no_solver_time()
         solver.parameters.max_time_in_seconds = remaining / 1_000_000_000
         status = solver.solve(model, capture)
-        within_budget = context.elapsed_ns() <= context.budget.limit
+        within_budget = context.timely(context.elapsed_ns())
         native_status = solver.status_name(status)
         bound = solver.best_objective_bound if status in (cp_model.OPTIMAL, cp_model.FEASIBLE, cp_model.UNKNOWN) else None
         gap = None
@@ -204,6 +241,8 @@ class CPSATAdapter(_SpatialResult):
             "search_objective": capture.objective, "relative_gap": gap,
             "proof_within_deadline": within_budget and status in (cp_model.OPTIMAL, cp_model.INFEASIBLE),
         }
+        if hint is not None:
+            diagnostics["hinted_items"] = len(hinted)
         if status == cp_model.MODEL_INVALID:
             return SpatialOutcome(reason="error", diagnostics=diagnostics, details=solver.response_stats())
         if not within_budget:

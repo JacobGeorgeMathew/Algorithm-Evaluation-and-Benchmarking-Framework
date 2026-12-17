@@ -69,7 +69,7 @@ def test_invalid_campaign_schema(campaign, field, value):
     ("suite_ref", {"id": "fixture-suite", "version": "bad"}, "Unknown BenchmarkSuite"),
     ("methods", [{"method": {"kind": "algorithm", "id": "fixture-candidate", "version": "bad"}}], "Unknown AlgorithmVersion"),
     ("methods", [{"method": {"kind": "algorithm", "id": "fixture-candidate", "version": "1"}, "parameters": {"bogus": 3}}], "Invalid parameters"),
-    ("methods", [{"method": {"kind": "pipeline", "id": "example", "version": "1"}}], "outside Phase 2"),
+    ("methods", [{"method": {"kind": "pipeline", "id": "example", "version": "1"}}], "Unknown PipelineVersion"),
 ])
 def test_invalid_and_incompatible_configs(campaign, catalog, field, replacement, message):
     data = campaign.model_dump(mode="json")

@@ -1,0 +1,10 @@
+{
+  "endpoint": "objective",
+  "test": "descriptive",
+  "block_assumption": "fixed_suite",
+  "seed": "1288",
+  "targets": {
+    "strip-fixture-a": 3,
+    "strip-shared-row": 3
+  }
+}

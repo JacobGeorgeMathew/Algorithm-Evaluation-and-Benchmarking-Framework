@@ -12,10 +12,12 @@ from alembic.util.exc import CommandError
 from sqlalchemy.exc import SQLAlchemyError
 
 from .catalog import local_catalog
+from .errors import BenchmarkError
 from .execution import run_local
 from .fixture import run_fixture
+from .models.common import Ref
 from .models.experiment import Campaign, EnvironmentManifest
-from .planning import Planner
+from .planning import Planner, dispatch_order
 from .serialization import canonical_json, read_model, sha256_json
 from .storage.artifacts import ArtifactStore
 from .storage.database import Database
@@ -33,7 +35,7 @@ def _environment() -> EnvironmentManifest:
     software = {
         name: version(name) for name in ("algorithm-benchmarking", "alembic", "pydantic", "sqlalchemy")
     }
-    for name in ("ioh", "numpy", "scipy", "ortools"):
+    for name in ("ioh", "numpy", "scipy", "ortools", "psutil", "matplotlib", "coco-experiment", "cocopp"):
         try:
             software[name] = version(name)
         except PackageNotFoundError:
@@ -52,6 +54,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--log-level", choices=("DEBUG", "INFO", "WARNING", "ERROR"), default="WARNING")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("validate", help="Validate a versioned campaign and check compatibility").add_argument("campaign", type=Path)
+    ablation = commands.add_parser("ablation", help="Generate a checked strip-hybrid comparison campaign")
+    ablation.add_argument("campaign", type=Path)
+    ablation.add_argument("--family", choices=("all", "sequential", "genetic", "cooperative"), default="all")
     for name, help_text in (
         ("plan", "Freeze and persist the experiment plan"),
         ("run", "Invoke registered stand-alone adapters and export independently audited results"),
@@ -65,16 +70,54 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("experiment_id")
         command.add_argument("--database", type=Path, required=True)
         command.add_argument("--artifacts", type=Path, help="Defaults to a sibling directory named <database>.artifacts")
+    for name, help_text in (
+        ("report", "Generate an independently audited comparison report"),
+        ("ioh-export", "Export an IOHanalyzer-style scalar trace bundle"),
+        ("coco-import", "Import standalone scalar COCO/BBOB observations"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("--database", type=Path, required=True)
+        command.add_argument("--artifacts", type=Path)
+        if name == "coco-import":
+            command.add_argument("source", type=Path)
+        else:
+            command.add_argument("campaign_ref", help="Campaign ID and version, separated by @")
+            command.add_argument("--output", type=Path, required=True)
+            if name == "report":
+                command.add_argument("--analysis", type=Path)
+                command.add_argument("--budget", type=int)
+    check = commands.add_parser("iohanalyzer-check", help="Verify an exchange directory using optional R IOHanalyzer")
+    check.add_argument("source", type=Path)
+    check.add_argument("--format", choices=("IOHProfiler", "COCO"), default="IOHProfiler")
+    inspector = commands.add_parser("ioh-check", help="Verify an IOH exchange directory using optional IOHinspector")
+    inspector.add_argument("source", type=Path)
+    inspector.add_argument("--target", type=float)
     return parser
 
 
 def _execute(args: argparse.Namespace) -> dict[str, object]:
+    if args.command == "ablation":
+        from .ablation import generate_ablation
+
+        campaign = generate_ablation(read_model(Campaign, args.campaign), args.family)
+        Planner(local_catalog()).compile(campaign)
+        return campaign.model_dump(mode="json")
     if args.command == "validate":
         campaign = read_model(Campaign, args.campaign)
         plan = Planner(local_catalog()).compile(campaign)
         return {"valid": True, "campaign": plan.campaign.ref.model_dump(mode="json"), "experiments": len(plan.experiments)}
+    if args.command == "iohanalyzer-check":
+        from .exchange import check_iohanalyzer
+
+        return check_iohanalyzer(args.source, args.format)
+    if args.command == "ioh-check":
+        from .exchange import check_iohinspector
+
+        return check_iohinspector(args.source, args.target)
 
     store = ArtifactStore(args.artifacts or args.database.with_name(args.database.name + ".artifacts"))
+    if args.command in ("report", "ioh-export", "coco-import"):
+        return _research_command(args, store)
     catalog = local_catalog(store)
     planner = Planner(catalog)
     plan = None
@@ -97,13 +140,45 @@ def _execute(args: argparse.Namespace) -> dict[str, object]:
 
         snapshots = []
         environment = _environment()
-        runner = run_fixture if args.command == "fixture-run" else run_local
-        for item in plan.experiments:
-            run_id = runner(repository, catalog, store, item.experiment_id, environment)
+        fixtures = args.command == "fixture-run"
+        for item in (plan.experiments if fixtures else dispatch_order(plan)):
+            if fixtures:
+                run_id = run_fixture(repository, catalog, store, item.experiment_id, environment)
+            else:
+                run_id = run_local(repository, catalog, store, item.experiment_id, environment, supervised=True)
             LOGGER.info("Audited %sattempt %s", "fixture " if args.command == "fixture-run" else "", run_id)
             snapshots.append(repository.snapshot(item.experiment_id))
         database.check_integrity()
         return {"schema_version": "1.0", "snapshots": snapshots}
+    finally:
+        database.close()
+
+
+def _research_command(args: argparse.Namespace, store: ArtifactStore) -> dict:
+    database = Database(args.database, read_only=args.command == "ioh-export")
+    try:
+        if args.command == "coco-import":
+            from .exchange import import_coco
+
+            database.migrate()
+            return import_coco(Repository(database, store), store, args.source)
+        stable_id, separator, revision = args.campaign_ref.rpartition("@")
+        if not separator:
+            raise BenchmarkError("Campaign references use ID@VERSION")
+        campaign = Ref(id=stable_id, version=revision)
+        if args.command == "ioh-export":
+            from .exchange import export_ioh
+
+            database.open_existing()
+            return export_ioh(Repository(database, store).campaign_snapshot(campaign), args.output)
+        from .reporting import write_report
+        from .statistics import ComparisonSpec
+
+        if not database.path.is_file():
+            raise BenchmarkError("Report database does not exist")
+        database.migrate()
+        spec = read_model(ComparisonSpec, args.analysis) if args.analysis else ComparisonSpec()
+        return write_report(Repository(database, store), store, campaign, args.output, spec, args.budget)
     finally:
         database.close()
 
@@ -116,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.buffer.write(canonical_json(result) + b"\n")
         if args.command == "run" and any(
             snapshot["attempts"][-1]["attempt"]["termination_reason"] == "error"
+            or snapshot["attempts"][-1]["attempt"]["audit_state"] == "error"
             for snapshot in result["snapshots"]
         ):
             return 1

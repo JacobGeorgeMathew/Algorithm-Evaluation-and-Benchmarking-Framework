@@ -1,0 +1,6 @@
+{
+  "endpoint": "elapsed_seconds",
+  "test": "descriptive",
+  "block_assumption": "fixed_suite",
+  "seed": "1288"
+}

@@ -87,6 +87,14 @@ class BBOBOracle:
             self._problem.attach_logger(self.logger)
 
     @property
+    def optimal_value(self) -> float:
+        return float(self._problem.optimum.y)
+
+    @property
+    def function_name(self) -> str:
+        return self._problem.meta_data.name
+
+    @property
     def evaluations(self) -> int:
         return self._problem.state.evaluations
 

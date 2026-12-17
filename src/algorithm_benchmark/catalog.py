@@ -1,5 +1,6 @@
 """Composition root for the bundled fixture and comparison tracks."""
 
+from .ablation import register_hybrids
 from .fixture import fixture_catalog
 from .models.experiment import ExecutionProfile
 from .ports import ArtifactReader
@@ -12,5 +13,6 @@ def local_catalog(artifacts: ArtifactReader | None = None) -> Catalog:
     catalog = fixture_catalog(artifacts)
     register_numerical(catalog)
     register_spatial(catalog)
+    register_hybrids(catalog)
     catalog.execution_profiles.register(ExecutionProfile(id="local-sequential", version="1", workers=1, threads=1))
     return catalog

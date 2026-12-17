@@ -16,6 +16,8 @@ The IOH documentation includes legacy `.info` metadata and newer JSON metadata f
 
 ## COCO import and interoperability feasibility
 
+Phase 4 verified native and projected IOH scalar traces with the official Python IOHinspector reader. Its COCO adapter reads standalone scalar BBOB trees and was checked against a native observer fixture and `cocopp` fixed-target results. The compatibility table records the actual versions, scope of legacy validation and optional R gate. [Phase 4 exchange verification](PHASE_4_EXECUTION_AND_ANALYSIS.md#external-compatibility)
+
 IOHanalyzer explicitly documents COCO/BBOB input. The R constructor lists both `COCO` and `COCO_BIOBJ` formats. That establishes a parser entry point for biobjective data. Supported views, indicator semantics and parity with `cocopp` must be verified for the specific observer outputs before using biobjective analyses in the study. [IOHanalyzer data specifications](https://iohprofiler.github.io/IOHanalyzer/data/), [R DataSetList reference](https://search.r-project.org/CRAN/refmans/IOHanalyzer/html/DataSetList.html), [COCO biobjective assessment](https://arxiv.org/abs/1605.01746)
 
 1. **Phase 3 IOH gate.** Pin a supported `ioh` build, test fresh instances for BBOB minimization and PBO maximization, confirm IDs and optimization senses, inspect logged values and verify per-run call counts and first-hit indices against canonical events. Verify that an independent evaluator call leaves the search object's state and logs unchanged.
