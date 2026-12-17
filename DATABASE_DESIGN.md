@@ -58,6 +58,8 @@ Foreign keys have restricted deletion semantics for published inputs and results
 
 The example covers the trial/attempt/event and candidate-set spine. The first migration expands identity, version and membership references documented above. The `config_json` checkpoint is the exact resolved config, and normalized FKs/indexes added to the migration enable selection without parsing it. Application validation covers hash width, registered events, same-definition contracts and state transitions.
 
+The implemented Phase 2 revision uses one `definition` table keyed by kind, stable ID and version, with `experiment_definition` foreign keys for the chosen versions. This lets the initial schema store strict registered manifests before query patterns justify dedicated tables for each definition family. It normalizes run, checkpoint, lineage, set membership, assessment, objective and constraint records. The broader tables above remain the target for later analysis and execution phases. [Phase 2 interfaces](PHASE_2_INTERFACES.md#sqlite-and-artifact-storage)
+
 ```sql
 PRAGMA foreign_keys = ON;
 

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "algorithm-benchmarking"
+version = "0.2.0"
+description = "Reproducible experimentation foundations for optimization benchmarking"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14,<2",
+    "pydantic>=2.10,<3",
+    "sqlalchemy>=2.0.38,<2.1",
+]
+
+[project.scripts]
+algorithm-benchmark = "algorithm_benchmark.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/algorithm_benchmark"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"

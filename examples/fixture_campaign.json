@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "id": "phase-2-fixture",
+  "version": "1",
+  "suite_ref": {"id": "fixture-suite", "version": "1"},
+  "track_ref": {"id": "fixture-counted", "version": "1"},
+  "split": "test",
+  "methods": [
+    {"method": {"kind": "algorithm", "id": "fixture-candidate", "version": "1"}},
+    {"method": {"kind": "algorithm", "id": "fixture-candidate", "version": "1"}, "parameters": {"outcome": "infeasible"}}
+  ],
+  "budgets": [{"axis": "objective_evaluations", "limit": 1}],
+  "root_seed": "214162",
+  "replicates": 1,
+  "execution_profile_ref": {"id": "fixture-local", "version": "1"}
+}

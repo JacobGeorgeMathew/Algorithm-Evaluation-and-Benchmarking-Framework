@@ -69,6 +69,7 @@ Persist class, formulation and instance independently. The resolved CPM combines
 
 ```json
 {
+  "schema_version": "1.0",
   "id": "cp_sat_strip",
   "version": "1",
   "family": "constraint_programming",
@@ -96,6 +97,7 @@ A `PipelineVersion` identifies a finite stage graph plus scheduler, allocation, 
 
 ```json
 {
+  "schema_version": "1.0",
   "id": "bottom_left_then_cp",
   "version": "1",
   "scheduler": "sequential",
@@ -147,14 +149,27 @@ Execution transitions `planned → running → terminal` (or directly to termina
     "run_id": "run-fixture-01",
     "experiment_id": "exp-fixture-01",
     "attempt": 1,
+    "owner_id": "fixture-owner-01",
     "execution_state": "terminal",
     "termination_reason": "completed",
     "candidate_availability": "present",
     "audit_state": "complete",
     "environment_manifest_ref": {"id": "fixture-env", "version": "1"},
+    "created_at": "2026-12-17T00:00:00Z",
     "started_at": "2026-12-17T00:00:00Z",
     "finished_at": "2026-12-17T00:00:01Z",
     "budget_used": {"wall_time_ns": 1000000000, "objective_evaluations": null}
+  },
+  "parent_solution": {
+    "solution_id": "s-fixture-construct",
+    "run_id": "run-fixture-01",
+    "class_ref": {"id": "rectangular_strip", "version": "1"},
+    "definition_ref": {"id": "rectangular_strip_integer", "version": "1"},
+    "instance_ref": {"id": "strip-fixture-a", "version": "1"},
+    "decision_schema_ref": {"id": "placement_grid", "version": "1"},
+    "decisions": {"kind": "inline", "value": {"placements": [{"id": "a", "x": 0, "y": 0}, {"id": "b", "x": 0, "y": 2}]}},
+    "stage_execution_id": "stage-fixture-construct",
+    "available_at": {"elapsed_ns": 700000000, "objective_evaluations": null}
   },
   "solution": {
     "solution_id": "s-fixture-01",
@@ -169,11 +184,14 @@ Execution transitions `planned → running → terminal` (or directly to termina
     "available_at": {"elapsed_ns": 900000000, "objective_evaluations": null}
   },
   "audit": {
+    "assessment_id": "assessment-fixture-01",
     "solution_id": "s-fixture-01",
     "evaluation_profile_ref": {"id": "strip-audit", "version": "1"},
-    "feasibility": "feasible",
-    "objectives": [{"key": "height", "value": 3, "unit": "cell"}],
-    "constraint_results": [{"key": "all_placed", "outcome": "satisfied", "violation": 0, "unit": "count"}, {"key": "boundary", "outcome": "satisfied", "violation": 0, "unit": "cell"}, {"key": "non_overlap", "outcome": "satisfied", "violation": 0, "unit": "count"}]
+    "result": {
+      "feasibility": "feasible",
+      "objectives": [{"key": "height", "value": 3, "unit": "cell"}],
+      "constraint_results": [{"key": "all_placed", "outcome": "satisfied", "violation": 0, "unit": "count"}, {"key": "boundary", "outcome": "satisfied", "violation": 0, "unit": "cell"}, {"key": "non_overlap", "outcome": "satisfied", "violation": 0, "unit": "count"}]
+    }
   },
   "solution_set": {"set_id": "set-fixture-final", "run_id": "run-fixture-01", "role": "final", "solution_ids": ["s-fixture-01"], "checkpoint": {"elapsed_ns": 1000000000, "objective_evaluations": null}}
 }
@@ -185,6 +203,7 @@ Execution transitions `planned → running → terminal` (or directly to termina
 
 ```json
 {
+  "schema_version": "1.0",
   "metric_ref": {"id": "first_target_hit_time", "version": "1"},
   "assessment_id": "assessment-fixture-01",
   "scope": "run",
@@ -202,6 +221,7 @@ Execution transitions `planned → running → terminal` (or directly to termina
 
 ```json
 {
+  "schema_version": "1.0",
   "analysis_id": "analysis-fixture",
   "input_snapshot_id": "snapshot-fixture",
   "plan_ref": {"id": "strip-analysis", "version": "1"},
