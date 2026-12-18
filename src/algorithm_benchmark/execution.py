@@ -219,24 +219,25 @@ def _invoke(
                 "batch": None, "diagnostics": {**result.diagnostics, "discarded_late_final_batch": True},
             })
     archive_started = monotonic_ns()
-    batch = None
     try:
-        if result.batch is not None:
-            batch = _store_batch(store, config, result.batch)
+        batch = _store_batch(store, config, result.batch) if result.batch is not None else None
         if after_checkpoint is not None and batch is not None:
             repository.record_checkpoint(run.run_id, owner, batch)
             batch = None
             after_checkpoint()
-    except Exception as exc:
-        repository.finish_attempt(run.run_id, owner, "error", receipt.usage, details=str(exc) or type(exc).__name__)
-        if propagate_errors:
-            raise
-    else:
         archive_ns = monotonic_ns() - archive_started
         repository.finish_attempt(
             run.run_id, owner, result.termination_reason, receipt.usage, batch=batch, details=result.details,
             diagnostics={**result.diagnostics, "archive_preparation_ns": archive_ns},
         )
+    except Exception as exc:
+        repository.finish_attempt(
+            run.run_id, owner, "error", receipt.usage, details=str(exc) or type(exc).__name__,
+            diagnostics={**result.diagnostics, "archive_error": type(exc).__name__},
+        )
+        if propagate_errors:
+            raise
+    else:
         if receipt.error is not None and propagate_errors:
             raise receipt.error
     audit_started = monotonic_ns()

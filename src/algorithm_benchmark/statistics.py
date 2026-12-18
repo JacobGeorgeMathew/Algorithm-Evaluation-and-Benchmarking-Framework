@@ -102,7 +102,7 @@ def summarize_pairs(groups: dict[str, dict[str, list[float]]], spec: ComparisonS
 
 
 def _paired_bootstrap(left, right, aggregate, spec, seed):
-    if len(left) < 2 and all(len(cell) < 2 for cell in (*left, *right)):
+    if (len(left) < 2 or spec.block_assumption == "fixed_suite") and all(len(cell) < 2 for cell in (*left, *right)):
         return None
     rng = Random(seed)
     units = list(range(len(left)))

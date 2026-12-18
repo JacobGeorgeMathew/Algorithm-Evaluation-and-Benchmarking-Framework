@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "algorithm-benchmarking"
-version = "0.6.0"
+version = "0.7.0"
 description = "Reproducible experimentation foundations for optimization benchmarking"
 requires-python = ">=3.12"
 dependencies = [

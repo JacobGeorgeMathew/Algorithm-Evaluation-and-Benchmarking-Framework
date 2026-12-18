@@ -14,8 +14,9 @@ def _stage_rows(snapshot, row):
     if not snapshot["attempts"]:
         return []
     record = snapshot["attempts"][0]
-    audits = _audited(record)
+    audits = _audited(record) if record["attempt"]["audit_state"] == "complete" else {}
     solutions = {candidate["solution_id"]: candidate for candidate in record["csm"]["candidates"]}
+    sense = snapshot["definitions"]["problem_definition"]["objectives"][0]["sense"]
     exchanges = defaultdict(list)
     for handoff in record.get("exchanges", []):
         exchanges[handoff["target_stage_execution_id"]].append(handoff)
@@ -30,7 +31,7 @@ def _stage_rows(snapshot, row):
         received = [audits[id] for id in stage["input_solution_ids"] if id in audits]
         before = [v for a in received if (v := value(a)) is not None]
         after = value(issued)
-        before_best = min(before) if before else None
+        before_best = (min if sense == "min" else max)(before) if before else None
         output = solutions.get(output_id, {}).get("decisions")
         timing = stage["ended_ns"]
         values.append({

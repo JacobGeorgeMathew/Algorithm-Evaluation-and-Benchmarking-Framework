@@ -103,6 +103,8 @@ The Phase 6 PDM adapter provides versioned input and layout output. Portable cam
 
 ## Technology and incremental adoption
 
+Phase 7 reports use a common audited snapshot, deterministic analysis and vector-rendering path. The portable bundle carries the resolved campaign, scientific data, renderer metadata and content-addressed blobs. Its replay path verifies the artifacts and can re-run the registered evaluators without SQLite. [Publication and replication assessment](PHASE_7_PUBLICATION.md)
+
 | Phase | Proposed dependencies and rationale |
 |---|---|
 | 2 | Python 3.12 baseline subject to platform checks, Pydantic v2 for strict serialized contracts, SQLAlchemy 2 and Alembic for SQLite and migrations, pytest for contracts/recovery, standard library JSON, hashing, logging and subprocess primitives. Add safe YAML parsing only when interactive campaign configuration benefits from it. [Pydantic models](https://docs.pydantic.dev/latest/concepts/models/), [SQLAlchemy 2](https://docs.sqlalchemy.org/en/20/), [Alembic](https://alembic.sqlalchemy.org/en/latest/) |

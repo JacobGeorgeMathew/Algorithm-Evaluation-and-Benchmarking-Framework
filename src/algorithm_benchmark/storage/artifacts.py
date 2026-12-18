@@ -20,6 +20,22 @@ def _sync_directory(path: Path) -> None:
             os.close(descriptor)
 
 
+def verify_file(path: Path, reference: ArtifactRef, sink: BinaryIO | None = None) -> None:
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with path.open("rb") as blob:
+            for chunk in iter(lambda: blob.read(CHUNK_SIZE), b""):
+                digest.update(chunk)
+                size += len(chunk)
+                if sink is not None:
+                    sink.write(chunk)
+    except FileNotFoundError as exc:
+        raise BenchmarkError(f"Artifact missing: {reference.sha256}") from exc
+    if digest.hexdigest() != reference.sha256 or size != reference.size_bytes:
+        raise BenchmarkError(f"Artifact checksum or size mismatch: {reference.sha256}")
+
+
 class ArtifactStore:
     def __init__(self, root: Path):
         self.root = root.resolve()
@@ -64,25 +80,10 @@ class ArtifactStore:
                 staging.close()
                 staged_path.unlink(missing_ok=True)
 
-    def _verify(self, reference: ArtifactRef, sink: BinaryIO | None = None) -> None:
-        digest = hashlib.sha256()
-        size = 0
-        try:
-            with self.path_for(reference).open("rb") as blob:
-                for chunk in iter(lambda: blob.read(CHUNK_SIZE), b""):
-                    digest.update(chunk)
-                    size += len(chunk)
-                    if sink is not None:
-                        sink.write(chunk)
-        except FileNotFoundError as exc:
-            raise BenchmarkError(f"Artifact missing: {reference.sha256}") from exc
-        if digest.hexdigest() != reference.sha256 or size != reference.size_bytes:
-            raise BenchmarkError(f"Artifact checksum or size mismatch: {reference.sha256}")
-
     def verify(self, reference: ArtifactRef) -> None:
-        self._verify(reference)
+        verify_file(self.path_for(reference), reference)
 
     def read(self, reference: ArtifactRef) -> bytes:
         destination = io.BytesIO()
-        self._verify(reference, destination)
+        verify_file(self.path_for(reference), reference, destination)
         return destination.getvalue()

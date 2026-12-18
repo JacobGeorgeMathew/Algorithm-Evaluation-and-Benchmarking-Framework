@@ -60,7 +60,9 @@ def measure_trial(snapshot: dict, target: float | None = None) -> dict:
             feasible.append((cost, available["elapsed_ns"], result, audit["solution_id"]))
 
     feasibility = "feasible" if feasible else "infeasible"
-    if not feasible and (not audit_complete or unknown_candidate or attempt.get("termination_reason") == "worker_lost"):
+    if not feasible and (
+        not audit_complete or unknown_candidate or attempt.get("termination_reason") in ("worker_lost", "error", "cancelled")
+    ):
         feasibility = "unknown"
     direction = -1 if objective and objective["sense"] == "max" else 1
     points = []
@@ -94,10 +96,14 @@ def measure_trial(snapshot: dict, target: float | None = None) -> dict:
                 "status": "observed" if exact else "interval_censored",
                 "first_observed": hit, "lower": None if exact else prior, "upper": hit,
             }
-        elif consumed is not None and consumed >= limit and status in ("completed", "time_limit", "budget_exhausted") and audit_complete:
+        elif (
+            consumed is not None and consumed >= limit and status in ("completed", "time_limit", "budget_exhausted")
+            and audit_complete and not unknown_candidate
+        ):
             target_outcome = {"status": "right_censored", "lower": limit}
         else:
-            target_outcome = {"status": "missing", "reason": status if audit_complete else "audit_unavailable"}
+            reason = "audit_unavailable" if not audit_complete else "unknown_candidate" if unknown_candidate else status
+            target_outcome = {"status": "missing", "reason": reason}
     data = instance["input"]
     selected = trace[-1]["solution_id"] if trace else None
     problem_metrics = next((result.get("measurements", {}) for _, _, result, solution_id in feasible if solution_id == selected), {})

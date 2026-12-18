@@ -26,7 +26,7 @@ from .storage.repository import Repository
 LOGGER = logging.getLogger("algorithm_benchmark")
 
 
-def _environment() -> EnvironmentManifest:
+def _environment(lockfile: Path | None = None) -> EnvironmentManifest:
     package = Path(__file__).resolve().parent
     implementation = {
         path.relative_to(package).as_posix(): sha256(path.read_bytes()).hexdigest()
@@ -46,6 +46,10 @@ def _environment() -> EnvironmentManifest:
         "software": software,
         "implementation_sha256": sha256_json(implementation),
     }
+    repository_lock = package.parents[1] / "uv.lock"
+    lock = lockfile or (repository_lock if repository_lock.is_file() else None)
+    if lock is not None:
+        context["lock_sha256"] = sha256(lock.read_bytes()).hexdigest()
     return EnvironmentManifest(id=f"env-{sha256_json(context)}", version="1", **context)
 
 
@@ -59,7 +63,7 @@ def _parser() -> argparse.ArgumentParser:
     ablation.add_argument("--family", choices=("all", "sequential", "genetic", "cooperative"), default="all")
     for name, help_text in (
         ("plan", "Freeze and persist the experiment plan"),
-        ("run", "Invoke registered stand-alone adapters and export independently audited results"),
+        ("run", "Run registered methods and pipelines and export independently audited results"),
         ("fixture-run", "Run or recover the Phase 2 fixture and export audited results"),
         ("export", "Read a persisted experiment snapshot as canonical JSON"),
     ):
@@ -70,6 +74,10 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("experiment_id")
         command.add_argument("--database", type=Path, required=True)
         command.add_argument("--artifacts", type=Path, help="Defaults to a sibling directory named <database>.artifacts")
+        if name in ("run", "fixture-run"):
+            command.add_argument("--lockfile", type=Path, help="Record the dependency lockfile checksum")
+        if name == "run":
+            command.add_argument("--experiment", action="append", help="Run only this frozen experiment ID. Repeat to select several.")
     for name, help_text in (
         ("report", "Generate an independently audited comparison report"),
         ("ioh-export", "Export an IOHanalyzer-style scalar trace bundle"),
@@ -92,6 +100,10 @@ def _parser() -> argparse.ArgumentParser:
     inspector = commands.add_parser("ioh-check", help="Verify an IOH exchange directory using optional IOHinspector")
     inspector.add_argument("source", type=Path)
     inspector.add_argument("--target", type=float)
+    replay = commands.add_parser("report-replay", help="Verify and regenerate a portable publication bundle without SQLite")
+    replay.add_argument("source", type=Path)
+    replay.add_argument("--output", type=Path, required=True)
+    replay.add_argument("--reaudit", action="store_true", help="Independently rescore every archived candidate with its registered evaluator")
     generate = commands.add_parser("panel-generate", help="Write the six seeded synthetic PDMs and their rule profile")
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--seed", type=int, required=True)
@@ -117,6 +129,10 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _execute(args: argparse.Namespace) -> dict[str, object]:
+    if args.command == "report-replay":
+        from .reporting import replay_report
+
+        return replay_report(args.source, args.output, reaudit=args.reaudit)
     if args.command.startswith("panel-"):
         from .tracks.panel.commands import panel_command
 
@@ -148,6 +164,9 @@ def _execute(args: argparse.Namespace) -> dict[str, object]:
     plan = None
     if args.command != "export":
         plan = planner.compile(read_model(Campaign, args.campaign))
+    selected = set(getattr(args, "experiment", None) or ())
+    if selected and not selected <= {item.experiment_id for item in plan.experiments}:
+        raise BenchmarkError("Selected experiment is outside the frozen campaign")
     database = Database(args.database, read_only=plan is None)
     try:
         if plan is None:
@@ -164,9 +183,11 @@ def _execute(args: argparse.Namespace) -> dict[str, object]:
             }
 
         snapshots = []
-        environment = _environment()
+        environment = _environment(args.lockfile)
         fixtures = args.command == "fixture-run"
         for item in (plan.experiments if fixtures else dispatch_order(plan)):
+            if selected and item.experiment_id not in selected:
+                continue
             if fixtures:
                 run_id = run_fixture(repository, catalog, store, item.experiment_id, environment)
             else:
