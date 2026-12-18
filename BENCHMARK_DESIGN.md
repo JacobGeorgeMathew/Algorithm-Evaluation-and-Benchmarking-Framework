@@ -62,4 +62,6 @@ Keep units and reference denominators with values. Record inapplicable dimension
 
 **Publication release.** Require anonymization and distribution rights for PDM-derived records. Publish generator recipes, resolved inputs where allowed, expected outcomes of correctness fixtures, tier/strata definitions, provenance and known references. If representative PDM cases cannot be shared, use a clearly scoped synthetic benchmark for public replication and document limitations of any restricted validation.
 
+Phase 6 implements integer-millimetre slot assignment with a scalar terminal-distance track and a companion wire/zoning track. The scalar pilot crosses three sizes with open and congested scenarios. Declared outlet IDs connect the layout to the channel graph for the common independent audit. [Phase 6 formulations, generator and data boundaries](PHASE_6_PANEL_BENCHMARKS.md)
+
 Full problem definitions precede algorithm scheduling. See the [compatibility matrix](ALGORITHM_CATALOG.md#problem-compatibility-matrix) and [fair comparison protocol](EVALUATION_METHODOLOGY.md).

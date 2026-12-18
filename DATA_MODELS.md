@@ -242,3 +242,5 @@ Phase 3 persists method diagnostics on the attempt even when there is no candida
 ```
 
 Canonical result exports contain a versioned manifest plus referenced definitions, experiment configurations, run and event records, candidate/set/audit records, metrics and artifact checksums. CSV views flatten versioned query outputs with a field dictionary for units and missingness. [Database design](DATABASE_DESIGN.md) specifies normalized storage mappings.
+
+Phase 6 allows a portable campaign to embed a versioned suite and its complete instance definitions. Independent audits may carry optional domain measurements alongside normalized objectives and constraint results. The PDM bridge uses these existing records and defines a separate interchange version for physical geometry and layout export. [Phase 6 data contracts](PHASE_6_PANEL_BENCHMARKS.md#interchange-and-provenance)

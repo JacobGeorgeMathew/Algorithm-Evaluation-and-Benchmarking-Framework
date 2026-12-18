@@ -1,0 +1,24 @@
+{
+  "classification": "synthetic",
+  "component_clearance": {
+    "mm": 2,
+    "source": {
+      "kind": "synthetic_placeholder",
+      "reference": "Synthetic panel-grid recipe for controlled research",
+      "reviewed_by": null,
+      "revision": "1"
+    }
+  },
+  "id": "synthetic-panel-rules",
+  "keepout_clearance": {
+    "mm": 1,
+    "source": {
+      "kind": "synthetic_placeholder",
+      "reference": "Synthetic panel-grid recipe for controlled research",
+      "reviewed_by": null,
+      "revision": "1"
+    }
+  },
+  "schema_version": "1.0",
+  "version": "1"
+}

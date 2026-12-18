@@ -164,7 +164,8 @@ class PipelineRun:
             raise BenchmarkError("Stage adapters must expose inline decisions for the charged online audit")
         schema = self.catalog.decision_schemas.get(self.cpm.problem_definition.decision_schema_ref)
         decision = decode_model(schema, canonical_json(solution.decisions.value))
-        return self.catalog.evaluators.get(self.profile.evaluator_ref).validate_and_score(self.cpm, decision, self.profile)
+        profile = self.profile.model_copy(update={"settings": {**self.profile.settings, "audit_mode": "online"}})
+        return self.catalog.evaluators.get(profile.evaluator_ref).validate_and_score(self.cpm, decision, profile)
 
     def _stage_batch(
         self, batch: CandidateBatch, execution_id: str, parents: tuple[str, ...], *, stamp: bool = False,

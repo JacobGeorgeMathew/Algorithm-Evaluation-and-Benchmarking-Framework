@@ -12,6 +12,22 @@ def _prefix(record, axis):
     return record.get("elapsed_ns" if axis == "wall_time_ns" else axis)
 
 
+def _audited_front(feasible, specification):
+    keys = [objective["key"] for objective in specification]
+    senses = [1 if objective["sense"] == "min" else -1 for objective in specification]
+    vectors = {}
+    for _, _, result, solution_id in sorted(feasible, key=lambda item: (item[0], item[1], item[3])):
+        values = {value["key"]: value["value"] for value in result["objectives"]}
+        if values.keys() == set(keys):
+            vector = tuple(values[key] * sense for key, sense in zip(keys, senses))
+            vectors.setdefault(vector, {
+                "solution_id": solution_id, "objectives": values, "measurements": result.get("measurements", {}),
+            })
+    return [vectors[point] for point in sorted(vectors) if not any(
+        other != point and all(a <= b for a, b in zip(other, point)) for other in vectors
+    )]
+
+
 def measure_trial(snapshot: dict, target: float | None = None) -> dict:
     config = snapshot["configuration"]
     instance = snapshot["definitions"]["benchmark_instance"]
@@ -83,7 +99,9 @@ def measure_trial(snapshot: dict, target: float | None = None) -> dict:
         else:
             target_outcome = {"status": "missing", "reason": status if audit_complete else "audit_unavailable"}
     data = instance["input"]
-    problem_metrics = {}
+    selected = trace[-1]["solution_id"] if trace else None
+    problem_metrics = next((result.get("measurements", {}) for _, _, result, solution_id in feasible if solution_id == selected), {})
+    front = [] if objective else _audited_front(feasible, specification)
     if definition["id"] == "rectangular_strip_integer" and best is not None and data["kind"] == "inline":
         packed = sum(item["w"] * item["h"] for item in data["value"]["items"])
         envelope = best * data["value"]["width"]
@@ -105,6 +123,7 @@ def measure_trial(snapshot: dict, target: float | None = None) -> dict:
         "budget": limit, "feasibility": feasibility, "target": target, "target_outcome": target_outcome,
         "trace": trace, "constraint_violations": {key: min(values) for key, values in observed_violations.items()},
         "problem_metrics": problem_metrics, "diagnostics": attempt.get("diagnostics", {}),
+        **({"pareto_front": front, "objective_definitions": specification} if objective is None else {}),
     }
 
 

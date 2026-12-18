@@ -15,8 +15,8 @@ def ref(name: str) -> Ref:
     return Ref(id=name, version="1")
 
 
-def stage(name, method, milliseconds, *, inputs=(), outputs=("candidate",), required=(), **params) -> PipelineStage:
-    return PipelineStage(id=name, algorithm_ref=ref(method), wall_cap_ns=milliseconds * 1_000_000,
+def stage(name, method, milliseconds: int | None, *, inputs=(), outputs=("candidate",), required=(), **params) -> PipelineStage:
+    return PipelineStage(id=name, algorithm_ref=ref(method), wall_cap_ns=None if milliseconds is None else milliseconds * 1_000_000,
                          inputs=inputs, outputs=outputs, required_handoffs=required, parameters=params)
 
 

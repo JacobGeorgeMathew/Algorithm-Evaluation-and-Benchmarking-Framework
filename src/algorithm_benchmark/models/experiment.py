@@ -8,6 +8,7 @@ from .common import (
     Split, Text, UtcTimestamp, VersionedRecord,
 )
 from .method import MethodRef, PipelineVersion
+from .problem import BenchmarkSuite, ProblemInstance
 
 
 class MethodSelection(Model):
@@ -34,8 +35,19 @@ class Campaign(Definition):
     pipelines: tuple[PipelineVersion, ...] = Field(default=(), exclude_if=lambda value: not value)
     ablations: tuple["AblationContrast", ...] = Field(default=(), exclude_if=lambda value: not value)
 
+    local_suite: BenchmarkSuite | None = Field(default=None, exclude_if=lambda value: value is None)
+    local_instances: tuple[ProblemInstance, ...] = Field(default=(), exclude_if=lambda value: not value)
+
     @model_validator(mode="after")
     def validate_selections(self) -> Self:
+        if self.local_suite is None and self.local_instances:
+            raise ValueError("Embedded instances require an embedded suite")
+        if self.local_suite is not None:
+            if self.local_suite.ref != self.suite_ref:
+                raise ValueError("Embedded suite does not match suite_ref")
+            refs = {item.ref for item in self.local_instances}
+            if len(refs) != len(self.local_instances) or refs != {member.instance_ref for member in self.local_suite.members}:
+                raise ValueError("Embedded instances must uniquely define every embedded suite member")
         if len(set(self.instance_refs)) != len(self.instance_refs):
             raise ValueError("campaign instance references must be unique")
         if len(set(self.budgets)) != len(self.budgets):

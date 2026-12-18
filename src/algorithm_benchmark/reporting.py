@@ -22,6 +22,38 @@ def _cells(rows, subject):
     return [row[subject] for row in rows if row[subject] is not None]
 
 
+def _panel_data(snapshots, rows):
+    if snapshots[0]["definitions"]["problem_class"]["id"] != "electrical_panel_placement":
+        return {}
+    measurements = (
+        "wire_proxy_mm", "preferred_zone_misses", "din_rail_occupied_mm", "din_rail_available_mm",
+        "din_rail_utilization", "functional_group_pairs", "functional_group_mean_distance_mm", "routed_nets",
+        "unrouted_nets", "channel_length_mm", "routing_turns",
+    )
+    records = []
+    for row in rows:
+        options = row.get("pareto_front") if "pareto_front" in row else [{
+            "solution_id": row["trace"][-1]["solution_id"] if row["trace"] else None,
+            "measurements": row["problem_metrics"],
+        }]
+        for candidate in options or [{"solution_id": None, "measurements": {}}]:
+            records.append({
+                "instance": row["instance"], "method": row["method"], "replicate": row["replicate"],
+                "feasibility": row["feasibility"], "solution_id": candidate["solution_id"],
+                "minimum_observed_clearance_violation_pairs": row["constraint_violations"].get("component_clearance"),
+                "minimum_observed_keepout_violation_pairs": row["constraint_violations"].get("keepout"),
+                **{key: candidate["measurements"].get(key) for key in measurements},
+            })
+    provenance = {}
+    for snapshot in snapshots:
+        instance = snapshot["definitions"]["benchmark_instance"]
+        provenance[instance["id"]] = {
+            "instance": instance["id"], "revision": instance["version"], "rule_profile": instance["rule_profile_ref"],
+            **instance["provenance"],
+        }
+    return {"panel_metrics": records, "panel_provenance": list(provenance.values())}
+
+
 def summarize(snapshots, spec: ComparisonSpec) -> dict:
     protocols = {(s["configuration"]["track_ref"]["id"], s["configuration"]["budget"]["axis"],
                   s["configuration"]["budget"]["limit"]) for s in snapshots}
@@ -39,6 +71,8 @@ def summarize(snapshots, spec: ComparisonSpec) -> dict:
         raise BenchmarkError(f"Targets reference instances outside this panel: {', '.join(sorted(missing_targets))}")
     methods = sorted({row["method"] for row in rows})
     instances = sorted({row["instance"] for row in rows})
+    if any("pareto_front" in row for row in rows) and (spec.endpoint in ("objective", "gap") or spec.targets):
+        raise BenchmarkError("Multi-objective reports require a non-scalar endpoint and no scalar quality targets")
     per_method, per_instance = [], []
     groups = {method: {} for method in methods}
     for method in methods:
@@ -74,7 +108,7 @@ def summarize(snapshots, spec: ComparisonSpec) -> dict:
             })
     panels = hybrid_panels(snapshots, rows, spec)
     return {"track": track, "axis": axis, "budget": cap, "rows": rows, "methods": per_method,
-            "instances": per_instance, "comparisons": summarize_pairs(groups, spec), **panels}
+            "instances": per_instance, "comparisons": summarize_pairs(groups, spec), **panels, **_panel_data(snapshots, rows)}
 
 
 def _flat(data):
@@ -188,8 +222,24 @@ def _figures(report):
         ax.barh(labels, [row["exclusive_ms"]["median"] for row in records])
         ax.set(xlabel="Median exclusive stage time (ms)", title="Stage cost inside the shared pipeline budget")
 
+    def pareto(fig):
+        for instance, ax in zip(instances, fig.subplots(len(instances), 1, squeeze=False)[:, 0]):
+            objectives = next(row["objective_definitions"] for row in rows if row["instance"] == instance)
+            x, y = [objective["key"] for objective in objectives]
+            for method in methods:
+                points = [p["objectives"] for row in rows if row["instance"] == instance and row["method"] == method
+                          for p in row.get("pareto_front", ())]
+                if points:
+                    ax.scatter([p[x] for p in points], [p[y] for p in points], label=method, alpha=.75)
+            ax.set(title=instance, xlabel=x, ylabel=y)
+            if ax.collections:
+                ax.legend()
+
     figure("runtime_boxplot", duration)
-    figure("objective_by_instance", quality, (8, max(3, len(instances) * 2.2)))
+    if all("pareto_front" not in row for row in rows):
+        figure("objective_by_instance", quality, (8, max(3, len(instances) * 2.2)))
+    elif all(len(row.get("objective_definitions", ())) == 2 for row in rows):
+        figure("pareto_by_instance", pareto, (8, max(3, len(instances) * 2.8)))
     figure("scalability", scaling)
     if any(len(row["trace"]) > 1 for row in rows):
         figure("convergence", convergence)
@@ -204,6 +254,12 @@ def write_report(repository, store, campaign, destination: Path, spec: Compariso
         snapshots = [item for item in snapshots if item["configuration"]["budget"]["limit"] == limit]
     if not snapshots:
         raise BenchmarkError("No planned runs match the requested comparison panel")
+    if any(
+        snapshot["definitions"]["problem_class"]["id"] == "electrical_panel_placement"
+        and snapshot["definitions"]["benchmark_instance"]["input"]["value"]["pdm"]["provenance"]["redistribution"] != "approved"
+        for snapshot in snapshots
+    ):
+        raise BenchmarkError("Panel reports include frozen inputs and require PDM redistribution approval")
     analysis = summarize(snapshots, spec)
     figures, matplotlib_version = _figures(analysis)
     metadata = {
@@ -223,6 +279,15 @@ def write_report(repository, store, campaign, destination: Path, spec: Compariso
             + _table(analysis["stage_summary"]) + _table(analysis["ablations"])
             + '<p><a href="stages.csv">Stage invocations</a> · <a href="ablations.csv">Prespecified contrasts</a></p>'
         )
+    panel_html = ""
+    if "panel_metrics" in analysis:
+        panel_html = (
+            "<h2>Panel measurements</h2><p>Placement feasibility uses the declared hard rules. "
+            "Wire proxy measures terminal Manhattan distance. Channel lengths and turns cover routed nets only. "
+            "Missing values are shown as dashes. Thermal, accessibility and maintainability measurements require additional input evidence.</p>"
+            '<p><a href="panel_metrics.csv">Per-layout measurements</a> · <a href="panel_provenance.csv">Source and rule digests</a></p>'
+            + _table(analysis["panel_metrics"])
+        )
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{escape(title)}</title>
 <style>body{{font:16px system-ui;margin:2rem;color:#13212a;max-width:78rem}} table{{border-collapse:collapse;text-align:right;font-size:.83rem}} th,td{{padding:.5rem;border-bottom:1px solid #dde4e8}} th{{background:#e6f0f4}} .scroll{{overflow:auto}} figure{{margin:1.5rem 0}} img{{max-width:100%;height:auto}} small{{display:block;overflow-wrap:anywhere}}</style>
 <h1>{escape(title)}</h1>
@@ -236,6 +301,7 @@ The prespecified procedure is {escape(spec.test)}. Practical thresholds and bloc
 {_table(analysis['comparisons']['pairs'])}
 {_table([analysis['comparisons']['omnibus']]) if analysis['comparisons']['omnibus'] else ''}
 {hybrid_html}
+{panel_html}
 <h2>Figures</h2>{plots}
 <h2>Data and provenance</h2><p><a href="trials.csv">Trial metrics</a> · <a href="methods.csv">Comparison CSV</a> ·
 <a href="instances.csv">Instance CSV</a> · <a href="analysis.json">Analysis and metadata</a> · <a href="inputs.json">Frozen inputs</a></p>
@@ -252,6 +318,9 @@ The prespecified procedure is {escape(spec.test)}. Practical thresholds and bloc
     if hybrid_html:
         content["stages.csv"] = (_csv(analysis["stages"]), "text/csv")
         content["ablations.csv"] = (_csv(analysis["ablations"]), "text/csv")
+    if panel_html:
+        content["panel_metrics.csv"] = (_csv(analysis["panel_metrics"]), "text/csv")
+        content["panel_provenance.csv"] = (_csv(analysis["panel_provenance"]), "text/csv")
     references = {name: store.put_bytes(data, media) for name, (data, media) in content.items()}
     output_id = repository.save_research_output("comparison", metadata, references)
     destination.mkdir(parents=True, exist_ok=True)

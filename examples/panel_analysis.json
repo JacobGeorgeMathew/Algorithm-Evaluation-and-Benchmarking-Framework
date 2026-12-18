@@ -1,0 +1,7 @@
+{
+  "endpoint": "objective",
+  "test": "descriptive",
+  "block_assumption": "fixed_suite",
+  "seed": "6182",
+  "resamples": 2000
+}

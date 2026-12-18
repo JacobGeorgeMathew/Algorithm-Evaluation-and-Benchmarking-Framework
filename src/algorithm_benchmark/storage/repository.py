@@ -366,8 +366,8 @@ class Repository:
         availability = "none"
         if has_candidates:
             final_set = self.tables["solution_set"]
-            delivered = connection.execute(select(final_set.c.set_id).filter_by(
-                run_id=run.run_id, role="final",
+            delivered = connection.execute(select(final_set.c.set_id).where(
+                final_set.c.run_id == run.run_id, final_set.c.role.in_(("final", "pareto_front")),
             ).limit(1)).first() is not None
             availability = "present" if delivered and reason in ("completed", "budget_exhausted") else "partial"
         self._event(
@@ -439,7 +439,7 @@ class Repository:
                 assessment_id=row.assessment_id, solution_id=row.solution_id,
                 evaluation_profile_ref=Ref(id=row.profile_id, version=row.profile_version),
                 result=ValidationResult(
-                    feasibility=row.feasibility, evidence=row.evidence,
+                    feasibility=row.feasibility, evidence=row.evidence, measurements=load_json(row.measurements),
                     objectives=tuple(decode_model(ObjectiveValue, value) for value in objectives),
                     constraint_results=tuple(decode_model(ConstraintResult, value) for value in constraints),
                 ),
@@ -521,7 +521,7 @@ class Repository:
             if {item.key for item in result.objectives} != objective_specs.keys():
                 raise BenchmarkError("Feasible solution audit is missing an objective value")
         connection.execute(self.tables["solution_audit"].insert().values(
-            **keys, run_id=run_id, feasibility=result.feasibility, evidence=result.evidence,
+            **keys, run_id=run_id, feasibility=result.feasibility, evidence=result.evidence, measurements=_json(result.measurements),
         ))
         for ordinal, value in enumerate(result.objectives):
             spec = objective_specs.get(value.key)

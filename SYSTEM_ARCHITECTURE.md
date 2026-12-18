@@ -99,6 +99,8 @@ flowchart LR
 
 Map stable component and terminal IDs, footprints, rails, zones, allowable orientations, envelope, keep-outs, connectivity and units to the selected formulation. Record frame conversions and constraint/rule mapping in input provenance. Map a selected placement or route back with stable IDs, original units and source result references. Reject ambiguous IDs, undeclared unit conversions and unversioned rules. PDM revision and sample fixtures are a Phase 6 dependency. CAD, live application data access and engineering approval are outside benchmark execution.
 
+The Phase 6 PDM adapter provides versioned input and layout output. Portable campaigns embed versioned suite and instance definitions and use the regular catalog, planner, supervisor and SQLite repository. The worker uses the canonical slot decision and pipeline ports. The independent evaluator reconstructs physical geometry and adds channel measurements after the timed run. [Phase 6 interfaces](PHASE_6_PANEL_BENCHMARKS.md)
+
 ## Technology and incremental adoption
 
 | Phase | Proposed dependencies and rationale |

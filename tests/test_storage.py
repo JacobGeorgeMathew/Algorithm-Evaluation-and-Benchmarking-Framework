@@ -56,7 +56,7 @@ def test_migration_integrity_and_repeated_planning(configured_store):
     with database.transaction() as connection:
         assert connection.exec_driver_sql("PRAGMA journal_mode").scalar_one() == "wal"
         assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
-        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0003_pipeline_stages"
+        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0004_panel_measurements"
         assert connection.exec_driver_sql("SELECT count(*) FROM experiment_config").scalar_one() == len(plan.experiments)
         assert connection.exec_driver_sql("SELECT count(*) FROM experiment_definition").scalar_one() >= 20
     for experiment in plan.experiments:

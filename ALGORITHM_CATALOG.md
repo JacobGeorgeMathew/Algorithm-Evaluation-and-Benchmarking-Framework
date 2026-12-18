@@ -48,3 +48,13 @@ PBO oracle access is not equivalent to having each function's algebraic formulat
 2. **Structured spatial control.** Deterministic Bottom-Left and CP-SAT on common integer-coordinate, fixed-orientation rectangular strip instances. Use small exact witnesses or exhaustively verified optima. Add MaxRects with a charged strip-height search after verifying fail/partial-placement behavior. This path also supplies operators and cases for the Phase 5 sequential hybrid.
 3. **Hybrid and panel.** Prioritize MaxRects → SA on the strip track and a rule-matched CP-SAT panel adapter. Add GA plus local search/repair on the same panel formulation only after freezing the comparison suite. For multi-objective claims include NSGA-II and a defensible compatible baseline, such as epsilon-constraint sweeps with all solves charged or a declared repeated scalarized EA, plus one real test suite for indicator checks.
 4. **Later choices.** Select MILP if it can model the same panel subset or an explicit reference problem. Evaluate A* and ACO in a routing extension. Defer PSO, broad polygon/3D support and general cooperative search until their research value is established.
+
+## Phase 6 panel methods
+
+| Method | Panel slot wire | Panel slot wire and zoning | Selection and diagnostics |
+|---|---|---|---|
+| Panel greedy | Yes | Yes | Constructive slot assignment with constrained-item ordering, position checks and blocked-component status. |
+| Panel CP-SAT | Yes | Yes | Integer slot model with native solver, hint, search and proof diagnostics. The two-objective adapter uses opposite lexicographic searches. |
+| Panel greedy → CP-SAT | Yes | — | Solver-assisted handoff of an audited layout within one wall budget. The pipeline uses the scalar selection policy. |
+
+The two-objective adapter outputs an observed front for the declared slot formulation. The channel router is a shared evaluator for all three methods. [Phase 6 procedure and results](PHASE_6_PANEL_BENCHMARKS.md)

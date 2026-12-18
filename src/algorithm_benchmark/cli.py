@@ -92,10 +92,35 @@ def _parser() -> argparse.ArgumentParser:
     inspector = commands.add_parser("ioh-check", help="Verify an IOH exchange directory using optional IOHinspector")
     inspector.add_argument("source", type=Path)
     inspector.add_argument("--target", type=float)
+    generate = commands.add_parser("panel-generate", help="Write the six seeded synthetic PDMs and their rule profile")
+    generate.add_argument("--output", type=Path, required=True)
+    generate.add_argument("--seed", type=int, required=True)
+    imported = commands.add_parser("panel-import", help="Convert a versioned PDM and rule profile to canonical CPM JSON")
+    imported.add_argument("pdm", type=Path)
+    imported.add_argument("--rules", type=Path, required=True)
+    imported.add_argument("--pareto", action="store_true")
+    panel = commands.add_parser("panel-campaign", help="Build a portable panel comparison campaign")
+    panel.add_argument("pdms", type=Path, nargs="+")
+    panel.add_argument("--rules", type=Path, required=True)
+    panel.add_argument("--id", required=True)
+    panel.add_argument("--version", default="1")
+    panel.add_argument("--seed", default="6182")
+    panel.add_argument("--replicates", type=int, default=2)
+    panel.add_argument("--wall-ms", type=int, default=2200)
+    panel.add_argument("--pareto", action="store_true")
+    layout = commands.add_parser("panel-layout", help="Export an independently validated physical layout")
+    layout.add_argument("experiment_id")
+    layout.add_argument("--database", type=Path, required=True)
+    layout.add_argument("--artifacts", type=Path)
+    layout.add_argument("--solution-id")
     return parser
 
 
 def _execute(args: argparse.Namespace) -> dict[str, object]:
+    if args.command.startswith("panel-"):
+        from .tracks.panel.commands import panel_command
+
+        return panel_command(args)
     if args.command == "ablation":
         from .ablation import generate_ablation
 

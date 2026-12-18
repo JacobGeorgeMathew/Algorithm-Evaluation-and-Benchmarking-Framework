@@ -1,0 +1,540 @@
+{
+  "components": [
+    {
+      "allowed_rails": [
+        "rail-0",
+        "rail-1"
+      ],
+      "functional_group": "function-0",
+      "height": 10,
+      "id": "device-01",
+      "mounting": "din",
+      "orientation_deg": 0,
+      "preferred_zones": [],
+      "required_zones": [],
+      "terminals": [
+        {
+          "id": "in",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "out",
+          "x": 10,
+          "y": 7
+        }
+      ],
+      "width": 11
+    },
+    {
+      "allowed_rails": [
+        "rail-0",
+        "rail-1"
+      ],
+      "functional_group": "function-1",
+      "height": 15,
+      "id": "device-02",
+      "mounting": "din",
+      "orientation_deg": 0,
+      "preferred_zones": [
+        "left"
+      ],
+      "required_zones": [],
+      "terminals": [
+        {
+          "id": "in",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "out",
+          "x": 13,
+          "y": 12
+        }
+      ],
+      "width": 14
+    },
+    {
+      "allowed_rails": [
+        "rail-0",
+        "rail-1"
+      ],
+      "functional_group": "function-0",
+      "height": 9,
+      "id": "device-03",
+      "mounting": "din",
+      "orientation_deg": 0,
+      "preferred_zones": [
+        "left"
+      ],
+      "required_zones": [],
+      "terminals": [
+        {
+          "id": "in",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "out",
+          "x": 14,
+          "y": 6
+        }
+      ],
+      "width": 15
+    },
+    {
+      "allowed_rails": [],
+      "functional_group": "function-1",
+      "height": 10,
+      "id": "device-04",
+      "mounting": "plate",
+      "orientation_deg": 0,
+      "preferred_zones": [],
+      "required_zones": [
+        "right"
+      ],
+      "terminals": [
+        {
+          "id": "in",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "out",
+          "x": 11,
+          "y": 7
+        }
+      ],
+      "width": 12
+    },
+    {
+      "allowed_rails": [
+        "rail-0",
+        "rail-1"
+      ],
+      "functional_group": "function-0",
+      "height": 9,
+      "id": "device-05",
+      "mounting": "din",
+      "orientation_deg": 0,
+      "preferred_zones": [
+        "right"
+      ],
+      "required_zones": [],
+      "terminals": [
+        {
+          "id": "in",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "out",
+          "x": 15,
+          "y": 6
+        }
+      ],
+      "width": 16
+    },
+    {
+      "allowed_rails": [
+        "rail-0",
+        "rail-1"
+      ],
+      "functional_group": "function-1",
+      "height": 9,
+      "id": "device-06",
+      "mounting": "din",
+      "orientation_deg": 0,
+      "preferred_zones": [
+        "right"
+      ],
+      "required_zones": [],
+      "terminals": [
+        {
+          "id": "in",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "out",
+          "x": 9,
+          "y": 6
+        }
+      ],
+      "width": 10
+    }
+  ],
+  "frame": "bottom_left_xy",
+  "height": 108,
+  "id": "panel-small-open-6182",
+  "keepouts": [
+    {
+      "blocks_routing": true,
+      "height": 4,
+      "id": "obstacle-0-0",
+      "width": 5,
+      "x": 53,
+      "y": 32
+    }
+  ],
+  "nets": [
+    {
+      "endpoints": [
+        {
+          "component_id": "device-01",
+          "terminal_id": "out"
+        },
+        {
+          "component_id": "device-02",
+          "terminal_id": "in"
+        }
+      ],
+      "id": "net-01"
+    },
+    {
+      "endpoints": [
+        {
+          "component_id": "device-02",
+          "terminal_id": "out"
+        },
+        {
+          "component_id": "device-03",
+          "terminal_id": "in"
+        }
+      ],
+      "id": "net-02"
+    },
+    {
+      "endpoints": [
+        {
+          "component_id": "device-03",
+          "terminal_id": "out"
+        },
+        {
+          "component_id": "device-04",
+          "terminal_id": "in"
+        }
+      ],
+      "id": "net-03"
+    },
+    {
+      "endpoints": [
+        {
+          "component_id": "device-04",
+          "terminal_id": "out"
+        },
+        {
+          "component_id": "device-05",
+          "terminal_id": "in"
+        }
+      ],
+      "id": "net-04"
+    },
+    {
+      "endpoints": [
+        {
+          "component_id": "device-05",
+          "terminal_id": "out"
+        },
+        {
+          "component_id": "device-06",
+          "terminal_id": "in"
+        }
+      ],
+      "id": "net-05"
+    },
+    {
+      "endpoints": [
+        {
+          "component_id": "device-01",
+          "terminal_id": "out"
+        },
+        {
+          "component_id": "device-06",
+          "terminal_id": "in"
+        }
+      ],
+      "id": "net-06"
+    }
+  ],
+  "provenance": {
+    "evidence": "Seeded public geometry and synthetic connectivity from the panel-grid recipe.",
+    "generator_seed": 6182,
+    "kind": "synthetic",
+    "redistribution": "approved",
+    "revision": "1",
+    "scenario": "open",
+    "source_id": "synthetic-panel-grid",
+    "tier": "small"
+  },
+  "rails": [
+    {
+      "id": "rail-0",
+      "x_end": 105,
+      "x_start": 5,
+      "y": 8
+    },
+    {
+      "id": "rail-1",
+      "x_end": 105,
+      "x_start": 5,
+      "y": 44
+    }
+  ],
+  "revision": "1",
+  "routing": {
+    "links": [
+      {
+        "end_id": "node-0-1",
+        "id": "link-0",
+        "start_id": "node-0-0"
+      },
+      {
+        "end_id": "node-0-2",
+        "id": "link-1",
+        "start_id": "node-0-1"
+      },
+      {
+        "end_id": "node-0-3",
+        "id": "link-2",
+        "start_id": "node-0-2"
+      },
+      {
+        "end_id": "node-1-1",
+        "id": "link-3",
+        "start_id": "node-1-0"
+      },
+      {
+        "end_id": "node-1-2",
+        "id": "link-4",
+        "start_id": "node-1-1"
+      },
+      {
+        "end_id": "node-1-3",
+        "id": "link-5",
+        "start_id": "node-1-2"
+      },
+      {
+        "end_id": "node-2-1",
+        "id": "link-6",
+        "start_id": "node-2-0"
+      },
+      {
+        "end_id": "node-2-2",
+        "id": "link-7",
+        "start_id": "node-2-1"
+      },
+      {
+        "end_id": "node-2-3",
+        "id": "link-8",
+        "start_id": "node-2-2"
+      },
+      {
+        "end_id": "node-1-0",
+        "id": "link-9",
+        "start_id": "node-0-0"
+      },
+      {
+        "end_id": "node-2-0",
+        "id": "link-10",
+        "start_id": "node-1-0"
+      },
+      {
+        "end_id": "node-1-1",
+        "id": "link-11",
+        "start_id": "node-0-1"
+      },
+      {
+        "end_id": "node-2-1",
+        "id": "link-12",
+        "start_id": "node-1-1"
+      },
+      {
+        "end_id": "node-2-2",
+        "id": "link-14",
+        "start_id": "node-1-2"
+      },
+      {
+        "end_id": "node-1-3",
+        "id": "link-15",
+        "start_id": "node-0-3"
+      },
+      {
+        "end_id": "node-2-3",
+        "id": "link-16",
+        "start_id": "node-1-3"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "node-0-0",
+        "x": 5,
+        "y": 5
+      },
+      {
+        "id": "node-0-1",
+        "x": 30,
+        "y": 5
+      },
+      {
+        "id": "node-0-2",
+        "x": 55,
+        "y": 5
+      },
+      {
+        "id": "node-0-3",
+        "x": 80,
+        "y": 5
+      },
+      {
+        "id": "node-1-0",
+        "x": 5,
+        "y": 41
+      },
+      {
+        "id": "node-1-1",
+        "x": 30,
+        "y": 41
+      },
+      {
+        "id": "node-1-2",
+        "x": 55,
+        "y": 41
+      },
+      {
+        "id": "node-1-3",
+        "x": 80,
+        "y": 41
+      },
+      {
+        "id": "node-2-0",
+        "x": 5,
+        "y": 77
+      },
+      {
+        "id": "node-2-1",
+        "x": 30,
+        "y": 77
+      },
+      {
+        "id": "node-2-2",
+        "x": 55,
+        "y": 77
+      },
+      {
+        "id": "node-2-3",
+        "x": 80,
+        "y": 77
+      }
+    ]
+  },
+  "rule_profile_ref": {
+    "id": "synthetic-panel-rules",
+    "version": "1"
+  },
+  "schema_version": "panel-pdm/1.0",
+  "slots": [
+    {
+      "id": "slot-0-0",
+      "outlet_id": "node-0-0",
+      "rail_id": "rail-0",
+      "x": 5,
+      "y": 8
+    },
+    {
+      "id": "slot-0-1",
+      "outlet_id": "node-0-1",
+      "rail_id": "rail-0",
+      "x": 30,
+      "y": 8
+    },
+    {
+      "id": "slot-0-2",
+      "outlet_id": "node-0-2",
+      "rail_id": "rail-0",
+      "x": 55,
+      "y": 8
+    },
+    {
+      "id": "slot-0-3",
+      "outlet_id": "node-0-3",
+      "rail_id": "rail-0",
+      "x": 80,
+      "y": 8
+    },
+    {
+      "id": "slot-1-0",
+      "outlet_id": "node-1-0",
+      "rail_id": "rail-1",
+      "x": 5,
+      "y": 44
+    },
+    {
+      "id": "slot-1-1",
+      "outlet_id": "node-1-1",
+      "rail_id": "rail-1",
+      "x": 30,
+      "y": 44
+    },
+    {
+      "id": "slot-1-2",
+      "outlet_id": "node-1-2",
+      "rail_id": "rail-1",
+      "x": 55,
+      "y": 44
+    },
+    {
+      "id": "slot-1-3",
+      "outlet_id": "node-1-3",
+      "rail_id": "rail-1",
+      "x": 80,
+      "y": 44
+    },
+    {
+      "id": "slot-2-0",
+      "outlet_id": "node-2-0",
+      "rail_id": null,
+      "x": 5,
+      "y": 80
+    },
+    {
+      "id": "slot-2-1",
+      "outlet_id": "node-2-1",
+      "rail_id": null,
+      "x": 30,
+      "y": 80
+    },
+    {
+      "id": "slot-2-2",
+      "outlet_id": "node-2-2",
+      "rail_id": null,
+      "x": 55,
+      "y": 80
+    },
+    {
+      "id": "slot-2-3",
+      "outlet_id": "node-2-3",
+      "rail_id": null,
+      "x": 80,
+      "y": 80
+    }
+  ],
+  "unit": "mm",
+  "width": 108,
+  "zones": [
+    {
+      "height": 108,
+      "id": "left",
+      "width": 53,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "height": 108,
+      "id": "right",
+      "width": 55,
+      "x": 53,
+      "y": 0
+    }
+  ]
+}

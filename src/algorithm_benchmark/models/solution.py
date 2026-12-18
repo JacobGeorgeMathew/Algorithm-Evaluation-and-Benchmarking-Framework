@@ -79,6 +79,7 @@ Feasibility = Literal["feasible", "infeasible", "unknown"]
 
 class ValidationResult(Model):
     feasibility: Feasibility
+    measurements: dict[str, Json] = Field(default_factory=dict, exclude_if=lambda value: not value)
     objectives: tuple[ObjectiveValue, ...] = ()
     constraint_results: tuple[ConstraintResult, ...] = ()
     evidence: Text | None = None

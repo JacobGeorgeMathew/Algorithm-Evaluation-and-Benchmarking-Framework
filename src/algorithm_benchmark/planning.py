@@ -40,6 +40,13 @@ class Planner:
 
     def compile(self, campaign: Campaign) -> Plan:
         catalog = self.catalog
+        if campaign.local_suite is not None:
+            for registry, definitions in ((catalog.instances, campaign.local_instances), (catalog.suites, (campaign.local_suite,))):
+                for definition in definitions:
+                    if definition.ref not in registry:
+                        registry.register(definition)
+                    elif registry.get(definition.ref) != definition:
+                        raise BenchmarkError(f"Campaign redefines immutable {definition.id}@{definition.version}")
         suite = catalog.suites.get(campaign.suite_ref)
         track = catalog.tracks.get(campaign.track_ref)
         catalog.execution_profiles.get(campaign.execution_profile_ref)
@@ -81,6 +88,7 @@ class Planner:
             "instance_refs": tuple(problem.instance.ref for problem in problems),
             "methods": tuple(selection for _, selection in methods),
             "budgets": budgets,
+            "local_instances": tuple(sorted(campaign.local_instances, key=lambda item: (item.id, item.version))),
         })
         experiments = []
         for cpm, (method, selection), budget in product(problems, methods, budgets):
