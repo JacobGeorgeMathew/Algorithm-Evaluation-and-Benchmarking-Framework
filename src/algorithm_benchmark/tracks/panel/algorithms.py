@@ -17,7 +17,7 @@ from ...registry import AdapterBinding, Catalog, HandoffBinding
 from ...serialization import canonical_json, decode_model
 from .._result import delivered
 from ..spatial import CPSATParameters, ORTOOLS_VERSION
-from .formulation import PARETO, SCALAR, choices, panel_input, preferred_miss, register_formulations, wire_cost
+from .formulation import PARETO, ROUTED, SCALAR, choices, panel_input, preferred_miss, register_formulations, wire_cost
 from .pdm import Assignment, PanelDecision, PanelInput, indexed, separation
 
 HINT = Ref(id="panel-placement-hint", version="1")
@@ -67,9 +67,9 @@ class PanelAdapter:
         candidates = outcome.candidates
         batch = None
         component_count = len(panel_input(cpm).pdm.components) if candidates else 0
-        if candidates and cpm.problem_definition.ref == SCALAR:
+        if candidates and cpm.problem_definition.ref != PARETO:
             best = min(candidates, key=lambda point: (point.wire, point.position.elapsed_ns))
-            incomplete = len(best.decision.placements) != component_count
+            incomplete = len(best.decision.placements) != component_count or (cpm.problem_definition.ref == ROUTED and best.misses > 0)
             batch = delivered(cpm, context, best.decision.model_dump(mode="json"), best.position,
                               outcome.diagnostics, partial=incomplete or outcome.termination != "completed",
                               checkpoint=ResourcePrefix(elapsed_ns=context.elapsed_ns()))

@@ -12,7 +12,7 @@ from statistics import median
 
 from .errors import BenchmarkError
 from .hybrid_reporting import hybrid_panels
-from .metrics import measure_trial
+from .metrics import measure_trial, pareto_indicators
 from .models.common import ArtifactRef, Ref
 from .publication import publication_pdf, publication_tables, study_context
 from .replication import MANIFEST, PublicationManifest, bundle_path, read_bundle, snapshot_artifacts, verify_snapshots
@@ -82,10 +82,26 @@ def summarize(snapshots, spec: ComparisonSpec) -> dict:
         label = key["id"] if len(revisions[key["id"]]) == 1 else f'{key["id"]}@{key["version"]}'
         row = measure_trial(snapshot, spec.targets.get(label))
         row.update(instance=label, method=_method(config))
+        if spec.pareto_scales:
+            scale = spec.pareto_scales.get(label)
+            objectives = row.get("objective_definitions", ())
+            if scale is None or len(objectives) != 2 or any(obj["sense"] != "min" for obj in objectives):
+                raise BenchmarkError("Pareto scales require both minimization objectives on every selected instance")
+            vectors = [
+                tuple(point["objectives"][obj["key"]] / bound for obj, bound in zip(objectives, scale, strict=True))
+                for point in row["pareto_front"]
+            ]
+            if any(not 0 <= value < 1 for vector in vectors for value in vector):
+                raise BenchmarkError("Observed objective falls outside the prespecified Pareto bounds")
+            indicators = pareto_indicators(vectors, (1., 1.)) if row["feasibility"] != "unknown" else {}
+            row["hypervolume"] = indicators.get("hypervolume")
+            row["pareto_extent"] = indicators.get("extent")
         rows.append(row)
     missing_targets = set(spec.targets) - {row["instance"] for row in rows}
     if missing_targets:
         raise BenchmarkError(f"Targets reference instances outside this panel: {', '.join(sorted(missing_targets))}")
+    if spec.pareto_scales and set(spec.pareto_scales) != {row["instance"] for row in rows}:
+        raise BenchmarkError("Pareto scales and selected instance identities must match")
     methods = sorted({row["method"] for row in rows})
     instances = sorted({row["instance"] for row in rows})
     if any("pareto_front" in row for row in rows) and (spec.endpoint in ("objective", "gap") or spec.targets):
@@ -122,6 +138,7 @@ def summarize(snapshots, spec: ComparisonSpec) -> dict:
                 "objective_unit": block[0]["objective_unit"],
                 "objective": describe(_cells(block, "objective")), "runtime": describe(_cells(block, "elapsed_seconds")),
                 "memory": describe(_cells(block, "peak_rss_bytes")), "gap": describe(_cells(block, "gap")),
+                **({"hypervolume": describe(_cells(block, "hypervolume"))} if spec.pareto_scales else {}),
             })
     panels = hybrid_panels(snapshots, rows, spec)
     return {"track": track, "axis": axis, "budget": cap, "rows": rows, "methods": per_method,
@@ -274,6 +291,16 @@ def _figures(report):
             ax.set(xlabel="Variant minus baseline", title="Prespecified hybrid contrasts",
                    yticks=range(len(contrasts)), yticklabels=[row["contrast"] for row in contrasts])
         figure("ablation_effects", ablations, (8, max(3, len(contrasts) * .5)))
+    if any("hypervolume" in row for row in rows):
+        def hypervolume(fig):
+            ax = fig.add_subplot()
+            for ordinal, method in enumerate(methods, 1):
+                values = _cells([row for row in rows if row["method"] == method], "hypervolume")
+                if values:
+                    ax.boxplot([values], positions=[ordinal], manage_ticks=False)
+            ax.set(title="Feasible normalized hypervolume", ylabel="Hypervolume", ylim=(0, 1),
+                   xticks=range(1, len(methods)+1), xticklabels=[labels[method] for method in methods])
+        figure("hypervolume", hypervolume)
     return output, matplotlib.__version__
 
 def _render(snapshots, campaign: Ref, spec: ComparisonSpec):
@@ -355,7 +382,8 @@ def _render(snapshots, campaign: Ref, spec: ComparisonSpec):
             "input_sha256": metadata["input_sha256"], "method_key": method_key, "stage_summary": analysis["stage_summary"],
             "ablations": analysis["ablations"], "rows": [{
                 key: row[key] for key in ("method", "instance", "complexity", "replicate", "elapsed_seconds",
-                                          "objective", "objective_unit", "trace", "pareto_front", "objective_definitions") if key in row
+                                          "objective", "objective_unit", "trace", "pareto_front", "objective_definitions",
+                                          "hypervolume", "pareto_extent") if key in row
             } for row in analysis["rows"]],
         },
     }

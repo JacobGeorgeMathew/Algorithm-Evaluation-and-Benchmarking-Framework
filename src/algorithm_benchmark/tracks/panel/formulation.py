@@ -28,15 +28,19 @@ PANEL_CLASS = ProblemClass(
 )
 SCALAR = Ref(id="panel_slot_wire", version="1")
 PARETO = Ref(id="panel_slot_wire_zoning", version="1")
+ROUTED = Ref(id="panel_slot_channel_length", version="1")
 SCALAR_TRACK = Ref(id="panel-wall", version="1")
 PARETO_TRACK = Ref(id="panel-pareto-wall", version="1")
+ROUTED_TRACK = Ref(id="panel-channel-wall", version="1")
 HARD_RULES = ("coverage", "enclosure", "mounting", "required_zone", "keepout", "component_clearance")
 WIRE = ObjectiveSpec(key="wire_proxy_mm", sense="min", unit="mm", evaluator_key="terminal_manhattan")
 ZONING = ObjectiveSpec(key="preferred_zone_misses", sense="min", unit="count", evaluator_key="preferred_zones")
+CHANNEL = ObjectiveSpec(key="channel_length_mm", sense="min", unit="mm", evaluator_key="complete_channel_routes")
 
 
-def formulation(pareto: bool) -> ProblemDefinition:
-    ref = PARETO if pareto else SCALAR
+def formulation(pareto: bool, *, routed: bool = False) -> ProblemDefinition:
+    ref = ROUTED if routed else PARETO if pareto else SCALAR
+    hard_rules = (*HARD_RULES, "complete_channel_routes") if routed else HARD_RULES
     return ProblemDefinition(
         **ref.model_dump(), class_ref=PANEL_CLASS.ref,
         description="Fixed-orientation integer-millimetre slot assignment with explicit mounting, geometry and zone rules.",
@@ -44,19 +48,21 @@ def formulation(pareto: bool) -> ProblemDefinition:
         decision_schema_ref=Ref(id="panel-slot-assignment", version="1"),
         evaluator_ref=Ref(id="panel-layout-audit", version="1"),
         variables=(VariableSpec(key="slot_by_component", domain="placement", repeat_over="components"),),
-        objectives=(WIRE, ZONING) if pareto else (WIRE,),
+        objectives=(CHANNEL,) if routed else (WIRE, ZONING) if pareto else (WIRE,),
         constraints=tuple(ConstraintSpec(
             key=key, kind="rule_family", hardness="hard", unit="count", evaluator_key=key,
-        ) for key in HARD_RULES) + (
+        ) for key in hard_rules) + (
             ConstraintSpec(key="preferred_zone", kind="rule_family", hardness="soft", unit="count", evaluator_key="preferred_zones"),
         ),
     )
 
 
-def to_cpm(data: PanelInput, *, pareto: bool = False) -> CPM:
+def to_cpm(data: PanelInput, *, pareto: bool = False, routed: bool = False) -> CPM:
     data = PanelInput.model_validate(data)
     pdm = data.pdm
-    definition = formulation(pareto)
+    if routed and (pareto or pdm.routing is None):
+        raise BenchmarkError("The routed scalar track requires a declared channel graph")
+    definition = formulation(pareto, routed=routed)
     # Partition at rectangle x-edges to compute exact union area even for overlapping keepouts.
     x_edges = sorted({x for keepout in pdm.keepouts for x in (keepout.x, keepout.x + keepout.width)})
     obstacle_area = 0
@@ -69,11 +75,12 @@ def to_cpm(data: PanelInput, *, pareto: bool = False) -> CPM:
     n = len(pdm.routing.nodes) if pdm.routing else 0
     edges = len(pdm.routing.links) if pdm.routing else 0
     instance = ProblemInstance(
-        id=f"{pdm.id}-pareto" if pareto else pdm.id, version=pdm.revision, definition_ref=definition.ref,
+        id=f"{pdm.id}-channel" if routed else f"{pdm.id}-pareto" if pareto else pdm.id,
+        version=pdm.revision, definition_ref=definition.ref,
         input=InlinePayload(value=data.model_dump(mode="json")),
         features=("fixed_orientation", "mounting_slots", "functional_zones") + (("routing_graph",) if n else ()),
         complexity=ComplexityVector(
-            objects=count, decision_variables=count, hard_constraint_families=len(HARD_RULES),
+            objects=count, decision_variables=count, hard_constraint_families=len(HARD_RULES) + int(routed),
             soft_constraint_families=1, objectives=len(definition.objectives),
             graph=GraphComplexity(nodes=n, edges=edges, directed=False, density=2 * edges / (n * (n - 1)) if n > 1 else 0) if n else None,
             geometry_vertices=4 * (1 + count + len(pdm.zones) + len(pdm.keepouts)),
@@ -98,9 +105,12 @@ def to_cpm(data: PanelInput, *, pareto: bool = False) -> CPM:
 
 
 def panel_input(cpm: CPM) -> PanelInput:
-    if cpm.problem_definition.ref not in (SCALAR, PARETO) or cpm.instance.input.kind != "inline":
+    if cpm.problem_definition.ref not in (SCALAR, PARETO, ROUTED) or cpm.instance.input.kind != "inline":
         raise BenchmarkError("Panel adapters require an inline instance of a panel slot formulation")
-    return decode_model(PanelInput, canonical_json(cpm.instance.input.value))
+    result = decode_model(PanelInput, canonical_json(cpm.instance.input.value))
+    if cpm.problem_definition.ref == ROUTED and result.pdm.routing is None:
+        raise BenchmarkError("The routed scalar track requires a declared channel graph")
+    return result
 
 
 def preferred_miss(part: Component, box, zones) -> int:
@@ -261,8 +271,23 @@ class PanelEvaluator:
             unit="count", outcome="violated" if violations[key] else "satisfied", violation=violations[key],
         ) for key in (*HARD_RULES, "preferred_zone"))
         if not feasible:
+            if cpm.problem_definition.ref == ROUTED:
+                results += (ConstraintResult(
+                    key="complete_channel_routes", outcome="not_applicable", violation=None, unit="count",
+                    evidence="Routing is assessed after legal placement.",
+                ),)
             return ValidationResult(feasibility="infeasible", constraint_results=results)
         wire = wire_cost(assigned, pdm.nets, {part.id: indexed(part.terminals) for part in pdm.components})
+        if cpm.problem_definition.ref == ROUTED:
+            measurements = panel_measurements(data, assigned, wire, misses)
+            unrouted = measurements["unrouted_nets"]
+            results += (ConstraintResult(
+                key="complete_channel_routes", outcome="violated" if unrouted else "satisfied",
+                violation=unrouted, unit="count",
+            ),)
+            values = () if unrouted else (ObjectiveValue(key=CHANNEL.key, value=measurements[CHANNEL.key], unit="mm"),)
+            return ValidationResult(feasibility="infeasible" if unrouted else "feasible", objectives=values,
+                                    constraint_results=results, measurements=measurements)
         objectives = (ObjectiveValue(key=WIRE.key, unit="mm", value=wire),)
         if cpm.problem_definition.ref == PARETO:
             objectives += (ObjectiveValue(key=ZONING.key, unit="count", value=misses),)
@@ -342,3 +367,19 @@ def register_formulations(catalog: Catalog) -> None:
             **track_ref.model_dump(), formulation_refs=(definition.ref,), budget_axis="wall_time_ns",
             evaluation_profile_ref=profile.ref, metric_profile_ref=metric_profile.ref,
         ))
+    route_definition = formulation(False, routed=True)
+    catalog.formulations.register(route_definition)
+    routed_metrics = MetricProfile(id="panel-channel-metrics", version="1", metric_refs=tuple(
+        Ref(id=key, version="2") for key in ("channel_length_mm", "routing_turns", "unrouted_nets")
+    ))
+    for ref, unit, formula in zip(routed_metrics.metric_refs, ("mm", "count", "count"), (
+        "Length of complete required routes on the fixed channel graph",
+        "Axis changes on delivered paths", "Required nets lacking a path",
+    ), strict=True):
+        catalog.metrics.register(MetricDefinition(**ref.model_dump(), scope="solution", unit=unit, formula=formula,
+                                                  applicable_formulations=(ROUTED,)))
+    catalog.metric_profiles.register(routed_metrics)
+    catalog.tracks.register(BenchmarkTrack(
+        **ROUTED_TRACK.model_dump(), formulation_refs=(ROUTED,), budget_axis="wall_time_ns",
+        evaluation_profile_ref=profile.ref, metric_profile_ref=routed_metrics.ref,
+    ))

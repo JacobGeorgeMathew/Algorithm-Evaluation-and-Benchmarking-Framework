@@ -7,6 +7,7 @@ from .ports import ArtifactReader
 from .registry import Catalog
 from .tracks.numerical import register_numerical
 from .tracks.panel.algorithms import register_panel
+from .tracks.panel.journal import register_journal
 from .tracks.spatial import register_spatial
 
 
@@ -16,5 +17,6 @@ def local_catalog(artifacts: ArtifactReader | None = None) -> Catalog:
     register_spatial(catalog)
     register_hybrids(catalog)
     register_panel(catalog)
+    register_journal(catalog)
     catalog.execution_profiles.register(ExecutionProfile(id="local-sequential", version="1", workers=1, threads=1))
     return catalog

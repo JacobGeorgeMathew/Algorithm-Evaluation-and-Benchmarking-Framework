@@ -25,6 +25,10 @@ def study_context(snapshots: list[dict], analysis: dict, spec) -> dict:
             "Which independently feasible wire-distance and zoning trade-offs are observed under equal wall limits?",
             "Synthetic layouts exercise a bounded formulation. Observed fronts depend on retained candidates. A reference front and physical engineering validation are unavailable.",
         ),
+        "panel-channel-wall": (
+            "Does feedback from a fixed channel graph improve delivered placement and route outcomes?",
+            "Synthetic channels have unlimited capacity and omit terminal leads, bend requirements and shared wire effects. Routing feasibility checks graph reachability.",
+        ),
     }
     question, limitation = questions.get(track, (
         "What feasible solutions and resource costs are observed under the registered comparison protocol?",

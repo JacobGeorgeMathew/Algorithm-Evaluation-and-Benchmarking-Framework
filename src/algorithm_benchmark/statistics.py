@@ -13,7 +13,7 @@ from .models.common import Model, SeedDecimal
 
 
 class ComparisonSpec(Model):
-    endpoint: Literal["objective", "gap", "elapsed_seconds", "feasible", "evaluations"] = "objective"
+    endpoint: Literal["objective", "gap", "elapsed_seconds", "feasible", "evaluations", "hypervolume"] = "objective"
     test: Literal["descriptive", "paired_t", "wilcoxon", "friedman"] = "descriptive"
     block_assumption: Literal["fixed_suite", "independent_instances"] = "fixed_suite"
     difference_assumption: Literal["unspecified", "approximately_normal", "symmetric"] = "unspecified"
@@ -22,9 +22,14 @@ class ComparisonSpec(Model):
     seed: SeedDecimal = "24"
     minimum_effect: Annotated[float, Field(ge=0)] | None = None
     targets: dict[str, float] = Field(default_factory=dict)
+    pareto_scales: dict[str, tuple[float, float]] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def assumptions(self) -> Self:
+        if any(any(value <= 0 for value in scale) for scale in self.pareto_scales.values()):
+            raise ValueError("Pareto scales must be strictly positive")
+        if self.endpoint == "hypervolume" and not self.pareto_scales:
+            raise ValueError("Hypervolume comparisons require prespecified instance scales")
         if self.test != "descriptive" and self.block_assumption != "independent_instances":
             raise ValueError("Inferential tests require explicitly declared independent instance blocks")
         if self.test == "paired_t" and self.difference_assumption != "approximately_normal":

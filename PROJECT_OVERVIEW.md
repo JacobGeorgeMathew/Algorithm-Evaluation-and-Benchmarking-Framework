@@ -1,19 +1,22 @@
 # Modular Algorithm Benchmarking and Evaluation Framework
 
-**Phase 1 design specification** · 2026-12-17
+**Phase 1 design specification with PanelFlow research alignment**
 
 ## Purpose
 
-Enable reproducible scientific comparisons of optimization methods that work on compatible formulations, including stand-alone algorithms and hybrid pipelines. The first application study asks which methods can produce usable electrical control panel layouts under declared constraints and budgets, and where their quality, feasibility and cost trade-offs change. The framework also supports independent benchmark tracks in numerical, combinatorial and spatial optimization.
+The primary research objective is to find and validate effective combinations of standalone and hybrid optimization algorithms for PanelFlow electrical panel physical layout generation. The journal study compares compatible methods for constraint-aware placement, multi-objective layout and placement with routing feedback. It asks which strategies are practically useful under declared engineering requirements, available compute and application priorities.
+
+Random Search versus Differential Evolution on boxed BBOB and Bottom-Left versus CP-SAT on integer-grid strip packing remain framework validation tracks. Strip hybrid ablations and the Phase 6 synthetic panel results supply pilot and correctness evidence. Journal conclusions about PanelFlow require the application experiments and evidence specified in the [research experiment plan](RESEARCH_EXPERIMENT_PLAN.md).
 
 ## Research questions
 
 | Question | Evidence required |
 |---|---|
-| Can one experiment protocol compare constructive, stochastic and solver-based methods on the same formulation? | Equivalent decoded decision spaces and objectives, independent evaluation, complete attempt records, shared limits, and measured method cost. |
-| When does a hybrid stage improve outcomes enough to justify its cost? | Matched full-budget ablations, fixed-prefix comparisons, stage-level traces and uncertainty on feasibility, quality and runtime effects. |
-| How do panel layout outcomes vary with problem structure? | Published instance descriptors, controlled changes in several complexity dimensions, per-instance outcomes, validated constraints and a bounded application claim. |
-| Does the design transfer across domains? | Reuse of orchestration, budgets, persistence and reports on a numerical control track and a structured spatial track, with independently validated adapters. |
+| Which placement methods deliver useful feasible layouts within PanelFlow's compute envelope? | Held-out panel instances, a shared placement formulation, independent hard-rule audits, target attainment, conditional wire proxy and end-to-end cost. |
+| Which layout methods deliver useful trade-offs between wiring demand and engineering preferences? | Independently audited feasible Pareto sets, fixed indicator references and trade-offs assessed against declared use-case preferences. |
+| Does routing feedback improve the chance of delivering a complete feasible panel? | A route-aware formulation and shared audit, matched open-loop controls, complete routing rates, routed length and feedback cost. |
+| When does hybridization justify its cost? | Equal-total-budget standalone controls, matched-prefix ablations, stage traces and effect sizes across panel structures, budget regimes and reviewed perturbations. |
+| Does the framework execute comparable methods reproducibly? | Numerical and spatial validation tracks with counted or timed limits, independent audits, artifact checks and repeatable analysis. |
 
 ## Functional requirements
 
@@ -39,9 +42,11 @@ Enable reproducible scientific comparisons of optimization methods that work on 
 
 Phase 1 produces eleven linked specifications. Its scope excludes production code, algorithm implementation, benchmark execution, new benchmark measurements, the PanelFlow frontend and CAD pipeline, engineering threshold selection, and deployment or distributed orchestration. Candidate suites and methods in these documents describe planned coverage. Engineering rule values in later studies require authoritative sources and review.
 
+The alignment refines formulations, candidate methods and experiments within the existing PDM adapter, canonical problem and solution models, capability-aware adapters, pipeline engine, SQLite and optional IOHprofiler integration. The study evaluates engineering-rule compliance within the declared model and supplies candidate layouts for engineering review.
+
 ## Expected outputs
 
-Subsequent phases produce reproducible experiment manifests and result bundles, a curated panel benchmark suite, numerical and spatial checks of framework portability, comparative and ablation tables, figures, statistical summaries and application reports. Report feasibility and uncertainty alongside quality and cost. Claims are scoped to the registered formulations, sample, budget and rule profile.
+Journal deliverables include versioned application suites, audited experiment bundles, standalone comparisons, hybrid ablations and a recommendation bounded by the registered formulation, data, budget and rule profile. A recommendation may differ by track, scale regime or engineering preference. Preserve unresolved, tied and unsupported comparisons in the results.
 
 ## Specification map
 
@@ -52,4 +57,5 @@ Subsequent phases produce reproducible experiment manifests and result bundles, 
 | What crosses module and storage boundaries? | [Data models](DATA_MODELS.md), [database design](DATABASE_DESIGN.md) |
 | What can be compared, and on which instances? | [Algorithm catalog](ALGORITHM_CATALOG.md), [benchmark design](BENCHMARK_DESIGN.md) |
 | How will outcomes and hybrids be judged? | [Evaluation methodology](EVALUATION_METHODOLOGY.md), [hybrid pipeline specification](HYBRID_PIPELINE_SPEC.md) |
+| What evidence will the PanelFlow paper need? | [Research experiment plan](RESEARCH_EXPERIMENT_PLAN.md) |
 | What gets built next and why? | [Implementation roadmap](IMPLEMENTATION_ROADMAP.md), [architecture decisions](ARCHITECTURE_DECISIONS.md) |
