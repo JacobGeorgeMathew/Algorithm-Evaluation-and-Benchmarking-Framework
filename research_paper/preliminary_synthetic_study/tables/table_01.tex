@@ -1,0 +1,23 @@
+\begin{table*}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Frozen algorithm and pipeline configurations.}
+\label{tab:panel1}
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+Method & Track & Settings and stopping limits \\
+\midrule
+Greedy & A, B & Constrained order. In B, two priority orders. \\
+Bottom-Left & A, C prefix & Fewest choices, descending area, lowest y then x. \\
+Cold CP-SAT & A, B & 1 worker. B uses two opposite lexicographic orders. \\
+MILP & A & HiGHS, one thread, requested relative gap 0. \\
+SA & A, C & 500 proposals, initial temperature 28 mm, decay 0.99. \\
+GA / NSGA-II & A / B & Population 12, 20 generations, 3 mutation attempts. \\
+BL $\to$ SA / control & A & 100 ms prefix. SA or zero proposals. \\
+Greedy $\to$ CP-SAT & A & 160 ms prefix, then slot hints to CP-SAT. \\
+GA $\to$ CP-SAT & A & 180 ms prefix, then slot hints to CP-SAT. \\
+Route-once / SA & C & 140 ms BL prefix. Once, proxy or feedback policy. \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\footnotesize BL denotes Bottom-Left. Prefix limits are upper bounds. All pipeline work shares the root deadline, with 30 ms reserved for finalization. The SA settings apply to both routing refiners.
+\end{table*}

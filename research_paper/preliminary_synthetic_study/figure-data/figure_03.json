@@ -1,0 +1,74 @@
+[
+  {
+    "method": "panel-greedy",
+    "mean_of_family_medians": 1105.0,
+    "medians": [
+      327.0,
+      463.0,
+      833.0,
+      1248.0,
+      1340.0,
+      2419.0
+    ]
+  },
+  {
+    "method": "panel-cp-sat",
+    "mean_of_family_medians": 938.6666666666666,
+    "medians": [
+      239.0,
+      407.0,
+      648.0,
+      1092.0,
+      1032.0,
+      2214.0
+    ]
+  },
+  {
+    "method": "panel-milp",
+    "mean_of_family_medians": 948.0,
+    "medians": [
+      239.0,
+      407.0,
+      680.0,
+      1092.0,
+      1054.0,
+      2216.0
+    ]
+  },
+  {
+    "method": "panel-sa",
+    "mean_of_family_medians": 1016.6666666666666,
+    "medians": [
+      255.0,
+      416.0,
+      699.0,
+      1149.0,
+      1220.0,
+      2361.0
+    ]
+  },
+  {
+    "method": "panel-ga",
+    "mean_of_family_medians": 1098.5,
+    "medians": [
+      268.5,
+      411.5,
+      770.0,
+      1142.5,
+      1442.5,
+      2556.0
+    ]
+  },
+  {
+    "method": "panel-bottom-left",
+    "mean_of_family_medians": 1552.5,
+    "medians": [
+      399.0,
+      641.0,
+      1332.0,
+      1248.0,
+      2091.0,
+      3604.0
+    ]
+  }
+]

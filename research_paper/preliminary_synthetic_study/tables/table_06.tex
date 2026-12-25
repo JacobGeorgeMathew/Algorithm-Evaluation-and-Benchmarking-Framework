@@ -1,0 +1,16 @@
+\begin{table*}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Multi-objective layout using normalized hypervolume ($\uparrow$).}
+\label{tab:panel6}
+\begin{tabularx}{\linewidth}{@{}Xrrrrrrrr@{}}
+\toprule
+Method & Mean & Median & SD & IQR & Min & Max & Final & Limits \\
+\midrule
+CP-SAT & 0.7165 & 0.7024 & 0.0892 & 0.1491 & 0.6143 & 0.8157 & 17 & 12 \\
+NSGA-II & 0.6920 & 0.6873 & 0.0960 & 0.1186 & 0.5544 & 0.8157 & 24 & 0 \\
+Greedy & 0.6836 & 0.6812 & 0.0757 & 0.1248 & 0.6027 & 0.7687 & 24 & 0 \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\footnotesize Six family medians per method. All 24 attempts per arm had feasible candidates. Final counts explicit final sets or, in B, explicit Pareto sets. Limits count time-limit stops.
+\end{table*}

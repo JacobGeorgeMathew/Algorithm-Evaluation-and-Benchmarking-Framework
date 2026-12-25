@@ -1,0 +1,4 @@
+Track,Families,Arms,Repeats,Cap (ms),Trials,Limits,Audits
+A  Placement,6,10,4,1500,240,41,2436
+B  Pareto layout,6,3,4,1500,72,12,1320
+C  Routing,6,3,4,750,72,0,489

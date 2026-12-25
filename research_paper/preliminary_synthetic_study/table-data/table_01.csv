@@ -1,0 +1,11 @@
+Method,Track,Settings and stopping limits
+Greedy,"A, B","Constrained order. In B, two priority orders."
+Bottom-Left,"A, C prefix","Fewest choices, descending area, lowest y then x."
+Cold CP-SAT,"A, B",1 worker. B uses two opposite lexicographic orders.
+MILP,A,"HiGHS, one thread, requested relative gap 0."
+SA,"A, C","500 proposals, initial temperature 28 mm, decay 0.99."
+GA / NSGA-II,A / B,"Population 12, 20 generations, 3 mutation attempts."
+BL → SA / control,A,100 ms prefix. SA or zero proposals.
+Greedy → CP-SAT,A,"160 ms prefix, then slot hints to CP-SAT."
+GA → CP-SAT,A,"180 ms prefix, then slot hints to CP-SAT."
+Route-once / SA,C,"140 ms BL prefix. Once, proxy or feedback policy."

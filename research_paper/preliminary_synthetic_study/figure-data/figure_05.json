@@ -1,0 +1,50 @@
+[
+  {
+    "method": "panel-ga-cp",
+    "mean_of_family_medians": 946.6666666666666,
+    "medians": [
+      239.0,
+      407.0,
+      652.0,
+      1092.0,
+      1095.0,
+      2195.0
+    ]
+  },
+  {
+    "method": "panel-greedy-cp",
+    "mean_of_family_medians": 960.8333333333334,
+    "medians": [
+      239.0,
+      407.0,
+      648.0,
+      1092.0,
+      1137.5,
+      2241.5
+    ]
+  },
+  {
+    "method": "panel-bl-sa",
+    "mean_of_family_medians": 1019.0,
+    "medians": [
+      239.0,
+      416.0,
+      721.5,
+      1141.0,
+      1229.0,
+      2367.5
+    ]
+  },
+  {
+    "method": "panel-bl-control",
+    "mean_of_family_medians": 1552.5,
+    "medians": [
+      399.0,
+      641.0,
+      1332.0,
+      1248.0,
+      2091.0,
+      3604.0
+    ]
+  }
+]

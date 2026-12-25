@@ -1,0 +1,26 @@
+\begin{table*}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Paired effects and exploratory 95\% bootstrap intervals.}
+\label{tab:panel9}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+First vs second & Difference & 95\% interval & Source \\
+\midrule
+A  CP-SAT vs Greedy & -166.3 & [-230.5, -104.8] & Pair \\
+A  CP-SAT vs MILP & -9.3 & [-22.9, 5.5] & Pair \\
+A  GA $\to$ CP-SAT vs CP-SAT & +8.0 & [-18.0, 54.8] & Ablation \\
+A  GA $\to$ CP-SAT vs GA & -151.8 & [-284.7, -37.8] & Ablation \\
+A  Greedy $\to$ CP-SAT vs Greedy & -144.2 & [-185.7, -99.5] & Ablation \\
+A  BL $\to$ SA vs BL $\to$ zero moves & -533.5 & [-875.5, -222.9] & Ablation \\
+A  BL $\to$ SA vs SA & +2.3 & [-22.4, 31.1] & Ablation \\
+B  CP-SAT vs NSGA-II & +0.0246 & [0.0080, 0.0435] & Pair \\
+B  CP-SAT vs Greedy & +0.0329 & [0.0180, 0.0488] & Pair \\
+B  NSGA-II vs Greedy & +0.0084 & [-0.0198, 0.0364] & Pair \\
+C  Feedback SA vs Proxy SA & -119.1 & [-215.3, -38.8] & Ablation \\
+C  Feedback SA vs Route-once & -605.5 & [-940.8, -295.8] & Ablation \\
+C  Feedback SA vs Proxy SA (paired starts) & -120.1 & [-227.4, -34.9] & Ablation \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\footnotesize First minus second. Negative favors the first method in A and C (mm), positive in B (HV). Paired starts use within-family medians of replicate differences. Other rows use differences of medians. Intervals are pointwise.
+\end{table*}

@@ -1,0 +1,10 @@
+Campaign,Cases,Repeats,Trials,Completed,Limits,Audits
+Pilot A,3,1,30,25,5,317
+Pilot B,3,1,9,7,2,148
+Pilot C,3,1,9,9,0,61
+Main A,6,4,240,199,41,2436
+Main B,6,4,72,60,12,1320
+Main C,6,4,72,72,0,489
+Stress A,3,3,27,21,6,241
+Stress C,3,3,27,27,0,163
+Application total,33*,—,486,420,66,5175

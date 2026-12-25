@@ -1,0 +1,18 @@
+{
+  "stages": [
+    "PDM + rules",
+    "Frozen plan",
+    "Timed methods",
+    "Checkpoints",
+    "Independent audit",
+    "Family contrasts"
+  ],
+  "details": [
+    "Shared cases",
+    "Seeds, caps",
+    "Adapters / stages",
+    "SQLite + blobs",
+    "Feasibility, score",
+    "Reports, replay"
+  ]
+}

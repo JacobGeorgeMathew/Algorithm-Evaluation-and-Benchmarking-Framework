@@ -1,0 +1,9 @@
+# Preliminary manuscript review report
+
+The review copy is a [16-page A4 manuscript](PanelFlow_Preliminary_Research_Paper.pdf) with [editable source](PanelFlow_Preliminary_Research_Paper.md), [13 numbered references](references.bib), six equations, ten tables and twelve figures. The paper covers all three application tracks, the two external framework controls, statistical limitations, and the distinction between checkpoint availability and proven optima. [Table and figure index](FIGURE_AND_TABLE_INDEX.md)
+
+The verification pass reconciled 486 application attempts, 5,175 candidate evaluations, and the 4,245 main-campaign replay audits. It checked the archived databases and reports, independently recalculated endpoint values, regenerated statistical comparisons, and verified the archived control outcomes. The three main replay bundles matched byte for byte. No new optimization experiments were executed. [Evidence map](CLAIM_EVIDENCE_MAP.md)
+
+Every manuscript page was rendered and visually inspected. Automated checks verified the page sequence, numbered captions, equations, reference entries, citation targets, figure files, table data and key results. LaTeX was unavailable. The PDF was generated with Matplotlib, with TeX table fragments supplied for reuse. The fragments were checked structurally without a TeX compilation. [Build instructions](REPRODUCIBILITY_INSTRUCTIONS.md)
+
+For academic review, confirm the framing of the routing hypothesis, the definition of timely delivery and the intended scope of future engineering validation. Author and affiliation details remain for the research team. No uploaded research papers or original execution log for the reported 151 test passes were found. The bibliography uses verified scholarly records. The numerical experiments support claims about synthetic layouts only. [Limitations](MANUSCRIPT_LIMITATIONS.md)

@@ -1,0 +1,76 @@
+[
+  {
+    "run": "run-68f044514dd547c280363b20bec02f84",
+    "method": "panel-cp-sat",
+    "front": [
+      [
+        2244,
+        9
+      ],
+      [
+        2290,
+        8
+      ],
+      [
+        2509,
+        7
+      ],
+      [
+        2564,
+        5
+      ],
+      [
+        2684,
+        4
+      ]
+    ],
+    "solution_ids": [
+      "run-68f044514dd547c280363b20bec02f84-solution-panel-0-19",
+      "run-68f044514dd547c280363b20bec02f84-solution-panel-0-18",
+      "run-68f044514dd547c280363b20bec02f84-solution-panel-0-6",
+      "run-68f044514dd547c280363b20bec02f84-solution-panel-1-7",
+      "run-68f044514dd547c280363b20bec02f84-solution-panel-1-16"
+    ]
+  },
+  {
+    "run": "run-25edc4ddb04d4da6b25bdcab9ae8d38b",
+    "method": "panel-nsga2",
+    "front": [
+      [
+        2623,
+        8
+      ],
+      [
+        2755,
+        7
+      ],
+      [
+        2894,
+        5
+      ]
+    ],
+    "solution_ids": [
+      "run-25edc4ddb04d4da6b25bdcab9ae8d38b-solution-pareto-0",
+      "run-25edc4ddb04d4da6b25bdcab9ae8d38b-solution-pareto-1",
+      "run-25edc4ddb04d4da6b25bdcab9ae8d38b-solution-pareto-2"
+    ]
+  },
+  {
+    "run": "run-7f7723e0a3684fb0ac39f280d2067537",
+    "method": "panel-greedy",
+    "front": [
+      [
+        2419,
+        8
+      ],
+      [
+        2782,
+        4
+      ]
+    ],
+    "solution_ids": [
+      "run-7f7723e0a3684fb0ac39f280d2067537-solution-pareto-0",
+      "run-7f7723e0a3684fb0ac39f280d2067537-solution-pareto-1"
+    ]
+  }
+]

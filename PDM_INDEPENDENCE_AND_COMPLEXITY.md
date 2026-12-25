@@ -1,0 +1,42 @@
+# Independent panel families and complexity
+
+Use one preselected design per family per track as the primary unit. Repeats measure variation in execution. Variants measure sensitivity within a design. A family may appear in both tracks, but contributes one independent unit to any combined analysis. This is a proposed classification for the reviewed study. The archived six synthetic families retain their original labels.
+
+## Family assignment before any optimization
+
+A family is a common underlying design problem, identified by the original engineering brief, functional architecture, electrical topology and inherited physical design. Use the following decision sequence and retain the supporting documents.
+
+1. Trace the design to its parent project, product platform, drawing and revision history, repeated modules, copied layouts and wiring templates. Group revisions, mirrored and scaled layouts, duplicated bays, interchangeable device substitutions, local reroutes, changes in slot density, obstacle movements, enclosure variants, and generator perturbations with the parent. A new purchase order or random seed alone does not define a new family.
+2. Compare the normalized functional bill of materials, typed component-terminal graph, zone and mounting relationships, and physical resource graph. Normalize anonymous IDs and drawing orientation for comparison. Flag identical signatures, shared design modules or suspiciously similar topology for review. Match roles and connection multiplicities. A common catalog part or enclosure alone is weak evidence of dependence.
+3. Treat two cases as independent only with documented separate design decisions and materially different functional requirements, topology or mounting/routing structure. For example, independently authored instrumentation and machine-control designs with different circuit graphs and allocation problems can qualify even when both use the same rail product. Two plant installations cloned from a common drawing remain one family.
+4. Have a data curator and an independent engineer record the rationale. Merge related cases transitively. If lineage is uncertain, group conservatively or exclude the ambiguous cases from confirmatory inference. Also record source organization and platform as possible higher-level clusters. Document shared practice and perform a source-level sensitivity where enough sources exist.
+
+**Registry row** — `family_id | case_id@revision | source_group | parent_family | brief_id | template_id | normalized signatures | lineage evidence | decision | reviewer/date | eligible tracks | split | primary case | exclusion reason`.
+
+Split by whole family before tuning. Keep all derivatives in the same development, calibration or held-out partition. Choose the primary revision by a frozen rule such as the latest approved design as of a fixed date. Retain variants as nested observations, using one family aggregate or resampling the entire family together. Never use a failed run as grounds to change the primary revision. A shared family across A and C must retain the same split.
+
+## Complexity vector
+
+Compute descriptors before solver execution from the released input, approved domains and a fixed reference calculation. Store raw counts, denominators, units, scope and descriptor implementation version. Report the following for every case.
+
+| Dimension | Definition and direction |
+|---|---|
+| Scale | Device count N, distinct product variants, total terminals, conductor count, and component footprint range. Count repeated devices individually |
+| Connectivity | Distinct undirected interacting device pairs E, density 2E/[N(N−1)] for N ≥ 2, conductor multiplicity, physical runs per device and maximum terminal degree. Count parallel wires for demand, once for pair density |
+| Functional and mounting structure | Count nonempty functional groups, declared zones, mandatory zone memberships, usable rails, independent plate regions and fixed anchors. Report usable rail length separately. More rails may provide flexibility |
+| Enclosure | Usable W,H and depth where relevant, area in mm², occupied area fraction and obstacle union fraction. For planar pressure divide total footprints by usable mounting area after subtracting the union of placement exclusions. Use the same approved plane and avoid double-counting |
+| Choice and constraint density | Let dᵢ be the count of individually legal slots for component i after authored hard restrictions. Record minimum and median domain size, sum of sizes and fraction of component-slot combinations excluded. For each pair i,j count forbidden pairs of individually legal choices under hard pair constraints. Divide total conflicts by the sum of dᵢ × dⱼ over all unordered component pairs. Include slot reuse conflicts where applicable. Report global rule counts separately |
+| Routing demand | Record required conductors, total approved occupancy demand by compatible unit/class, graph nodes/edges, branching and alternate paths. For a frozen independently checked reference itinerary, report peak and median resource load/usable capacity including existing load, and count of saturated sections. Keep the resource model and reference policy identical across families. Never use a tested method's achieved congestion for classification |
+
+An empty domain or zero usable area triggers eligibility review. An undefined denominator is missing, not zero. Do not combine different occupancy units. Peak load is reference-specific and may depend on the chosen itinerary. Record the source and distinguish it from unavoidable bottleneck demand. Store geometry and pressure indicators even when the current CPM has only a subset, such as counts of eligible slots and hard-rule families.
+
+## Four reproducible strata
+
+Use a calibration-only reference distribution for each track. Choose cut points before held-out outcomes, save them with units and a digest, and keep separate PDM releases for changes. Use type-specific calibration only when the reference pool supports it. A common distribution with explicit type labels is preferable for a small pilot.
+
+1. Use three equally weighted dimensions for placement and add a fourth for routing. **Scale** uses N. **Connectivity** averages percentile ranks of pair density and physical runs per device. **Placement pressure** averages percentile ranks of occupied fraction, excluded component-slot fraction and forbidden-pair density. **Routing pressure** averages percentile ranks of physical conductor count and reference peak utilization. Record zone, rail and enclosure counts as additional descriptors and sampling controls. Their raw direction alone is ambiguous.
+2. For each scalar descriptor use the calibration midrank percentile `(count below + 0.5 × count equal) / calibration count`. Score each case by the mean of its dimension percentiles. Fit the 25th, 50th and 75th percentiles of the calibration **scores** using linear interpolation between ordered values at zero-based positions `(n−1)p`. Apply the frozen cut points to all cases. This is a sampling index, never a quality or feasibility score.
+3. **Low** is at or below Q25. **Medium** is above Q25 through Q50. **High** is above Q50 through Q75. **Very high** is above Q75. Equal values stay together. If cuts coincide, report empty strata and recruit additional calibration designs before treating the four groups as meaningful. With missing applicable descriptors label the case unclassified until resolved. Freeze an explicitly revised rule before evaluation if an entire dimension is inapplicable to a declared study scope.
+4. Review the vector for extreme single pressures masked by averaging. Flag such cases and report raw values alongside the category. With only nine calibration families the boundaries are provisional and sample-relative. Check leave-one-family-out stability and report shifts. Broaden the reference sample or report the raw vector where classes cannot be distinguished reliably.
+
+Target 24 routing families with approximately six per level and 18 placement families with approximately four or five per level, balanced over available panel types. These are recruitment targets contingent on calibration, power and eligible designs. The earlier three-tier proposal remains a historical planning assumption. Record shortfalls and use the actual frame for inference. The [next experiment plan](NEXT_EXPERIMENT_PLAN.md) gives the power scenarios. No category represents a product rating or universal engineering threshold.

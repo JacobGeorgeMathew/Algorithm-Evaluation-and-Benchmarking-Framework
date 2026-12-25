@@ -1,0 +1,19 @@
+\begin{table*}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Standalone placement using terminal proxy (mm, $\downarrow$).}
+\label{tab:panel4}
+\begin{tabularx}{\linewidth}{@{}Xrrrrrrrr@{}}
+\toprule
+Method & Mean & Median & SD & IQR & Min & Max & Final & Limits \\
+\midrule
+Greedy & 1105.0 & 1040.5 & 760.7 & 761.5 & 327.0 & 2419.0 & 24 & 0 \\
+CP-SAT & 938.7 & 840.0 & 709.3 & 609.8 & 239.0 & 2214.0 & 16 & 8 \\
+MILP & 948.0 & 867.0 & 708.1 & 607.2 & 239.0 & 2216.0 & 12 & 12 \\
+SA & 1016.7 & 924.0 & 762.6 & 715.5 & 255.0 & 2361.0 & 24 & 0 \\
+GA & 1098.5 & 956.2 & 838.3 & 866.4 & 268.5 & 2556.0 & 24 & 0 \\
+Bottom-Left & 1552.5 & 1290.0 & 1166.3 & 1108.5 & 399.0 & 3604.0 & 24 & 0 \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\footnotesize Six family medians per method. All 24 attempts per arm had feasible candidates. Final counts explicit final sets or, in B, explicit Pareto sets. Limits count time-limit stops.
+\end{table*}

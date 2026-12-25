@@ -1,0 +1,17 @@
+\begin{table*}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Placement pipelines and control using terminal proxy (mm, $\downarrow$).}
+\label{tab:panel5}
+\begin{tabularx}{\linewidth}{@{}Xrrrrrrrr@{}}
+\toprule
+Method & Mean & Median & SD & IQR & Min & Max & Final & Limits \\
+\midrule
+GA $\to$ CP-SAT & 946.7 & 872.0 & 704.3 & 626.0 & 239.0 & 2195.0 & 24 & 12 \\
+Greedy $\to$ CP-SAT & 960.8 & 870.0 & 723.1 & 658.9 & 239.0 & 2241.5 & 23 & 9 \\
+BL $\to$ SA & 1019.0 & 931.2 & 766.5 & 714.6 & 239.0 & 2367.5 & 24 & 0 \\
+BL $\to$ zero moves & 1552.5 & 1290.0 & 1166.3 & 1108.5 & 399.0 & 3604.0 & 24 & 0 \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\footnotesize Six family medians per method. All 24 attempts per arm had feasible candidates. Final counts explicit final sets or, in B, explicit Pareto sets. Limits count time-limit stops.
+\end{table*}

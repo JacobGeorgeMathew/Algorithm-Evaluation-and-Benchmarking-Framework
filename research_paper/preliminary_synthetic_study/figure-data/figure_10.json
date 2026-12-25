@@ -1,0 +1,38 @@
+[
+  {
+    "method": "panel-channel-once",
+    "mean_of_family_medians": 1591.3333333333333,
+    "medians": [
+      394.0,
+      627.0,
+      1312.0,
+      1404.0,
+      2030.0,
+      3781.0
+    ]
+  },
+  {
+    "method": "panel-channel-proxy",
+    "mean_of_family_medians": 1104.9166666666667,
+    "medians": [
+      208.0,
+      448.0,
+      676.5,
+      1312.0,
+      1216.0,
+      2769.0
+    ]
+  },
+  {
+    "method": "panel-channel-feedback",
+    "mean_of_family_medians": 985.8333333333334,
+    "medians": [
+      208.0,
+      319.0,
+      658.5,
+      1170.5,
+      1085.5,
+      2473.5
+    ]
+  }
+]
